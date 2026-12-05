@@ -1,0 +1,411 @@
+// Prisma schema — IT Business Partner Workspace
+// Full domain model (see docs/DATA_MODEL.md). SQLite does not support native
+// enums, so enum-like fields are stored as String (portable to PostgreSQL) and
+// validated at the application boundary with Zod. Enum value sets are documented
+// in docs/DATA_MODEL.md.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// --- Connectivity check (kept from scaffold) -------------------------------
+model AppMeta {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// --- Core portfolio ---------------------------------------------------------
+model Project {
+  id                 String   @id @default(cuid())
+  code               String   @unique // MDM | NDL | AIPL | MM
+  name               String
+  description        String?
+  health             String   @default("NOT_STARTED") // HealthStatus
+  progress           Int      @default(0) // 0..100
+  ownerStakeholderId String?
+  owner              Stakeholder? @relation("ProjectOwner", fields: [ownerStakeholderId], references: [id])
+  startDate          DateTime?
+  targetDate         DateTime?
+  isApprovedBaseline Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  initiatives     Initiative[]
+  tasks           Task[]
+  milestones      Milestone[]
+  statuses        ProjectStatus[]
+  progressUpdates ProgressUpdate[]
+  documents       Document[]
+  raidItems       RaidItem[]
+  decisions       Decision[]
+  actionItems     ActionItem[]
+  assignments     ProjectAssignment[]
+  archNodes       ArchitectureNode[]
+}
+
+model Initiative {
+  id                 String   @id @default(cuid())
+  code               String   @unique // AIPL-001..AIPL-033 for AIPL
+  projectId          String
+  project            Project  @relation(fields: [projectId], references: [id])
+  name               String?
+  description        String?
+  status             String   @default("NOT_STARTED") // InitiativeStatus
+  progress           Int      @default(0)
+  ownerStakeholderId String?
+  owner              Stakeholder? @relation("InitiativeOwner", fields: [ownerStakeholderId], references: [id])
+  dataConfidence     String   @default("PLACEHOLDER") // CONFIRMED|ASSUMPTION|PLACEHOLDER
+  isApprovedBaseline Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  tasks       Task[]
+  milestones  Milestone[]
+  raidItems   RaidItem[]
+  decisions   Decision[]
+  actionItems ActionItem[]
+  archNodes   ArchitectureNode[]
+
+  @@index([projectId])
+}
+
+model Task {
+  id                 String   @id @default(cuid())
+  projectId          String
+  project            Project  @relation(fields: [projectId], references: [id])
+  initiativeId       String?
+  initiative         Initiative? @relation(fields: [initiativeId], references: [id])
+  title              String
+  description        String?
+  status             String   @default("TODO") // TaskStatus
+  ownerStakeholderId String?
+  owner              Stakeholder? @relation("TaskOwner", fields: [ownerStakeholderId], references: [id])
+  dueDate            DateTime?
+  progress           Int?
+  sourceType         String   @default("MANUAL") // SourceType
+  isApprovedBaseline Boolean  @default(false)
+  dependsOnTaskId    String?
+  dependsOn          Task?    @relation("TaskDeps", fields: [dependsOnTaskId], references: [id])
+  dependents         Task[]   @relation("TaskDeps")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([initiativeId])
+}
+
+model Milestone {
+  id                 String   @id @default(cuid())
+  projectId          String
+  project            Project  @relation(fields: [projectId], references: [id])
+  initiativeId       String?
+  initiative         Initiative? @relation(fields: [initiativeId], references: [id])
+  name               String
+  dueDate            DateTime
+  status             String   @default("PLANNED") // MilestoneStatus
+  isApprovedBaseline Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([projectId])
+}
+
+model ProjectStatus {
+  id         String   @id @default(cuid())
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id])
+  periodLabel String
+  health     String
+  progress   Int
+  summary    String?
+  sourceType String   @default("MANUAL")
+  reportedAt DateTime @default(now())
+
+  @@index([projectId])
+}
+
+model ProgressUpdate {
+  id              String   @id @default(cuid())
+  projectId       String?
+  project         Project? @relation(fields: [projectId], references: [id])
+  initiativeId    String?
+  rawText         String
+  parsedPayload   String   @default("{}") // JSON string (intake buffer)
+  confidence      Float?
+  sourceType      String   @default("WHATSAPP")
+  createdByUserId String
+  createdBy       User     @relation(fields: [createdByUserId], references: [id])
+  createdAt       DateTime @default(now())
+}
+
+model Document {
+  id              String   @id @default(cuid())
+  projectId       String?
+  project         Project? @relation(fields: [projectId], references: [id])
+  fileName        String
+  storagePath     String
+  pageCount       Int?
+  reportingPeriod String?
+  status          String   @default("UPLOADED") // DocumentStatus
+  uploadedByUserId String
+  uploadedBy      User     @relation(fields: [uploadedByUserId], references: [id])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  extracted ExtractedInformation[]
+}
+
+model ExtractedInformation {
+  id            String   @id @default(cuid())
+  documentId    String
+  document      Document @relation(fields: [documentId], references: [id])
+  pageNumber    Int? // source page WHEN AVAILABLE; documentId always retained
+  itemType      String
+  rawSnippet    String
+  parsedPayload String   @default("{}")
+  confidence    Float?
+  needsReview   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  @@index([documentId])
+}
+
+model Stakeholder {
+  id           String   @id @default(cuid())
+  name         String
+  email        String?
+  role         String?
+  organization String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  ownedProjects    Project[]    @relation("ProjectOwner")
+  ownedInitiatives Initiative[] @relation("InitiativeOwner")
+  ownedTasks       Task[]       @relation("TaskOwner")
+  ownedRaid        RaidItem[]   @relation("RaidOwner")
+  decisions        Decision[]   @relation("DecisionOwner")
+  ownedActions     ActionItem[] @relation("ActionOwner")
+  assignments      ProjectAssignment[]
+}
+
+model ProjectAssignment {
+  id             String   @id @default(cuid())
+  projectId      String
+  project        Project  @relation(fields: [projectId], references: [id])
+  stakeholderId  String
+  stakeholder    Stakeholder @relation(fields: [stakeholderId], references: [id])
+  assignmentRole String
+  isPrimaryPIC   Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  @@unique([projectId, stakeholderId, assignmentRole])
+  @@index([projectId])
+}
+
+model RaidItem {
+  id                 String   @id @default(cuid())
+  projectId          String
+  project            Project  @relation(fields: [projectId], references: [id])
+  initiativeId       String?
+  initiative         Initiative? @relation(fields: [initiativeId], references: [id])
+  type               String // RISK | ISSUE | ASSUMPTION | DEPENDENCY
+  title              String
+  description        String?
+  severity           String? // Severity
+  likelihood         String?
+  status             String   @default("OPEN") // RaidStatus
+  ownerStakeholderId String?
+  owner              Stakeholder? @relation("RaidOwner", fields: [ownerStakeholderId], references: [id])
+  dueDate            DateTime?
+  sourceType         String   @default("MANUAL")
+  dependsOnEntityType String?
+  dependsOnEntityId   String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([type])
+}
+
+model Decision {
+  id                     String   @id @default(cuid())
+  projectId              String
+  project                Project  @relation(fields: [projectId], references: [id])
+  initiativeId           String?
+  initiative             Initiative? @relation(fields: [initiativeId], references: [id])
+  title                  String
+  context                String?
+  outcome                String?
+  status                 String   @default("PROPOSED") // DecisionStatus
+  decidedByStakeholderId String?
+  decidedBy              Stakeholder? @relation("DecisionOwner", fields: [decidedByStakeholderId], references: [id])
+  decidedAt              DateTime?
+  isApprovedBaseline     Boolean  @default(false)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  actionItems ActionItem[]
+
+  @@index([projectId])
+}
+
+model ActionItem {
+  id                 String   @id @default(cuid())
+  projectId          String
+  project            Project  @relation(fields: [projectId], references: [id])
+  initiativeId       String?
+  initiative         Initiative? @relation(fields: [initiativeId], references: [id])
+  decisionId         String?
+  decision           Decision? @relation(fields: [decisionId], references: [id])
+  description        String
+  ownerStakeholderId String?
+  owner              Stakeholder? @relation("ActionOwner", fields: [ownerStakeholderId], references: [id])
+  dueDate            DateTime?
+  status             String   @default("OPEN") // ActionStatus
+  sourceType         String   @default("MANUAL")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([projectId])
+}
+
+// --- Architecture -----------------------------------------------------------
+model ArchitectureNode {
+  id             String   @id @default(cuid())
+  scopeType      String // PROJECT | INITIATIVE | AIPL_CONSOLIDATED
+  projectId      String?
+  project        Project? @relation(fields: [projectId], references: [id])
+  initiativeId   String?
+  initiative     Initiative? @relation(fields: [initiativeId], references: [id])
+  label          String
+  category       String // NodeCategory
+  description    String?
+  vendor         String?
+  dataConfidence String   @default("PLACEHOLDER")
+  positionX      Float    @default(0)
+  positionY      Float    @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  outgoing ArchitectureRelationship[] @relation("RelSource")
+  incoming ArchitectureRelationship[] @relation("RelTarget")
+
+  @@index([scopeType])
+  @@index([projectId])
+  @@index([initiativeId])
+}
+
+model ArchitectureRelationship {
+  id             String   @id @default(cuid())
+  sourceNodeId   String
+  sourceNode     ArchitectureNode @relation("RelSource", fields: [sourceNodeId], references: [id])
+  targetNodeId   String
+  targetNode     ArchitectureNode @relation("RelTarget", fields: [targetNodeId], references: [id])
+  type           String // RelationshipType
+  label          String?
+  dataConfidence String   @default("PLACEHOLDER")
+  createdAt      DateTime @default(now())
+
+  @@index([sourceNodeId])
+  @@index([targetNodeId])
+}
+
+// --- Governance -------------------------------------------------------------
+model ApprovalRequest {
+  id                String   @id @default(cuid())
+  entityType        String
+  entityId          String?
+  action            String // CREATE | UPDATE | DELETE | PUBLISH
+  riskLevel         String // LOW | MEDIUM | HIGH
+  beforeSnapshot    String? // JSON
+  afterSnapshot     String   @default("{}") // JSON
+  sourceType        String   @default("MANUAL")
+  sourceRef         String?
+  status            String   @default("PENDING") // ApprovalStatus
+  requestedByUserId String
+  requestedBy       User     @relation("ApprovalRequester", fields: [requestedByUserId], references: [id])
+  decidedByUserId   String?
+  decidedBy         User?    @relation("ApprovalDecider", fields: [decidedByUserId], references: [id])
+  decidedAt         DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  auditLogs AuditLog[]
+
+  @@index([status])
+}
+
+model AuditLog {
+  id                String   @id @default(cuid())
+  actorUserId       String
+  actor             User     @relation(fields: [actorUserId], references: [id])
+  action            String
+  entityType        String
+  entityId          String?
+  beforeSnapshot    String? // JSON
+  afterSnapshot     String? // JSON
+  sourceType        String   @default("SYSTEM")
+  sourceRef         String?
+  approvalRequestId String?
+  approvalRequest   ApprovalRequest? @relation(fields: [approvalRequestId], references: [id])
+  createdAt         DateTime @default(now())
+
+  @@index([entityType])
+  @@index([createdAt])
+}
+
+// --- Reporting & integration ------------------------------------------------
+model Report {
+  id               String   @id @default(cuid())
+  type             String // ReportType
+  scopeType        String // PORTFOLIO | PROJECT | INITIATIVE
+  scopeId          String?
+  periodLabel      String?
+  templateKey      String
+  status           String   @default("DRAFT") // ReportStatus
+  filePathPptx     String?
+  filePathPdf      String?
+  generatedByUserId String
+  generatedBy      User     @relation(fields: [generatedByUserId], references: [id])
+  publishedAt      DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model IntegrationConfiguration {
+  id            String   @id @default(cuid())
+  key           String   @unique // EXCEL | SHAREPOINT | GRAPH | N8N
+  status        String   @default("NOT_CONNECTED") // IntegrationStatus
+  lastImportAt  DateTime?
+  lastExportAt  DateTime?
+  lastFileName  String?
+  lastVersion   String?
+  configPayload String   @default("{}") // JSON — non-secret config only
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  role      String   @default("VIEWER") // UserRole
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  documents          Document[]
+  progressUpdates    ProgressUpdate[]
+  reports            Report[]
+  requestedApprovals ApprovalRequest[] @relation("ApprovalRequester")
+  decidedApprovals   ApprovalRequest[] @relation("ApprovalDecider")
+  auditLogs          AuditLog[]
+}

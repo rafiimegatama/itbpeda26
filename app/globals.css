@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Theme tokens — see docs/UI_UX_SPECIFICATION.md §A.2 */
+:root {
+  --background: #0b0f17; /* Lab Black */
+  --surface: #131b2a; /* Deep Navy */
+  --accent: #5685ff; /* Electric Blue */
+  --positive: #37d6b0; /* Signal Mint */
+  --foreground: #f1f5fc; /* Cloud White */
+  --border: rgba(241, 245, 252, 0.08);
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", monospace;
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+* {
+  border-color: var(--border);
+}
+
+/* Thin scrollbars for the command-center feel */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(241, 245, 252, 0.12);
+  border-radius: 8px;
+}

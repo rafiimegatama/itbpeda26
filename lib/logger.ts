@@ -1,0 +1,29 @@
+/**
+ * Minimal structured logger for server-side operations (NFR-008).
+ * Replace/extend with a transport (file/OTel) in Phase 6 if needed.
+ */
+type Level = "debug" | "info" | "warn" | "error";
+
+const LEVELS: Record<Level, number> = { debug: 10, info: 20, warn: 30, error: 40 };
+const THRESHOLD = LEVELS[(process.env.LOG_LEVEL as Level) ?? "info"] ?? LEVELS.info;
+
+function emit(level: Level, msg: string, meta?: Record<string, unknown>) {
+  if (LEVELS[level] < THRESHOLD) return;
+  const entry = {
+    ts: new Date().toISOString(),
+    level,
+    msg,
+    ...(meta ? { meta } : {}),
+  };
+  const line = JSON.stringify(entry);
+  if (level === "error") console.error(line);
+  else if (level === "warn") console.warn(line);
+  else console.log(line);
+}
+
+export const logger = {
+  debug: (msg: string, meta?: Record<string, unknown>) => emit("debug", msg, meta),
+  info: (msg: string, meta?: Record<string, unknown>) => emit("info", msg, meta),
+  warn: (msg: string, meta?: Record<string, unknown>) => emit("warn", msg, meta),
+  error: (msg: string, meta?: Record<string, unknown>) => emit("error", msg, meta),
+};
