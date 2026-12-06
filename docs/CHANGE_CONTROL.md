@@ -42,6 +42,22 @@ propose change → record reason + impact (scope/data/risk)
 | ID | Date | Type | Description | Reason | Impact | Decision | Status |
 |----|------|------|-------------|--------|--------|----------|--------|
 | CR-000 | 2026-12-05 | Baseline | Initial docs (Steps 1–6) established as baseline | Project kickoff | Establishes governed baseline | Pending user approval | OPEN |
+| CR-001 | 2026-12-05 | Tech + Data model + Process | Architecture Workspace (EDA Map), Phase 4 | Integrate "Peta Enterprise Data Analytics" prototype as native feature | See detail below | **Approved** (user, 2026-12-05) | APPROVED |
+
+### CR-001 detail — Architecture Workspace (EDA Map)
+- **New dependency:** `@xyflow/react@12` (React Flow; compatible with React 18; loaded client-only). *Impact:* +client bundle on `/architecture` only.
+- **Dependency move:** `pdf-lib` dev → dependencies (done Stage 5, runtime PDF export). **Added** `html-to-image` (map → PNG, client-only) in Stage 5.
+- **Data model (additive, nullable/defaulted → safe for existing rows; portable to PostgreSQL):**
+  - `ArchitectureNode` += `parentId` (self-relation), `status`, `criticality`, `ownerStakeholderId` (→Stakeholder), `targetDate`, `baselineDate`, `isPinned`; `category` default `OTHER`.
+  - `ArchitectureRelationship` += `@@unique([sourceNodeId,targetNodeId,type])` (prevent duplicate links; self-link prevented in domain/service).
+  - `RaidItem` += `archNodeId` (→ArchitectureNode), `mitigation`.
+  - New model `ProjectBudget` (one per project, `plannedAmount`/`actualAmount`, unit `IDR_JUTA`, `dataConfidence`).
+- **Process:** adopt `prisma migrate dev` (versioned SQL migrations) in place of `prisma db push`. Baseline migration `init_eda_architecture` captures the full current schema; dev `dev.db` was recreated + reseeded (33 AIPL intact).
+- **Approval policy clarification:** moving a node's position (`positionX/Y`, `isPinned`) is **not** a data change → no audit. All MEDIUM/HIGH changes write `recordAudit`; snapshot stores `projectCode` + `reason` so history survives node deletion.
+- **Whole-app light mode (Stage 6, user-approved):** palette tokens became CSS-variable driven; dark stays the default, light via `:root[data-theme="light"]` + top-bar toggle (localStorage). App-wide visual change beyond the EDA Map, as agreed. React Flow map canvas remains dark-styled.
+- **Divergences from prototype (prompt overrides):** PDF tables rendered as selectable text via `pdf-lib` (not canvas images); map exported as PNG (may be embedded as an image in a map-only PDF). JSON backup/restore NOT ported (bypasses governance). `localStorage`/`window.claude.*` replaced by Prisma + server actions + normal browser downloads.
+- **Decisions (user):** Branch Performance tab = project **MM** (Mandiri Melesat); change PIC/target/criticality = confirm + mandatory reason, applied directly + audited (no Approval Queue; `approval.ts` unchanged); UI English; budget stored in this app; light mode = whole-app (Stage 6).
+- **Nav:** `/architecture` placeholder → "Enterprise Data Map".
 
 *(New change requests appended here. One decision maker: the user.)*
 

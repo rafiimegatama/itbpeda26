@@ -10,13 +10,14 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Palette tokens (see docs/UI_UX_SPECIFICATION.md §A.2)
-        "lab-black": "#0B0F17",
-        "deep-navy": "#131B2A",
-        "electric-blue": "#5685FF",
-        "signal-mint": "#37D6B0",
-        "cloud-white": "#F1F5FC",
-        muted: "#8A97AD",
+        // Palette tokens are CSS-variable driven so they flip with the theme
+        // (dark default, light via :root[data-theme="light"]). See globals.css.
+        "lab-black": "var(--background)",
+        "deep-navy": "var(--surface)",
+        "electric-blue": "var(--accent)",
+        "signal-mint": "var(--positive)",
+        "cloud-white": "var(--foreground)",
+        muted: "var(--muted)",
         amber: "#F5B544",
         danger: "#F2566B",
         // Semantic aliases driven by CSS variables

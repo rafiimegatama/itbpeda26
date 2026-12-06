@@ -34,7 +34,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Documents", href: "/documents", icon: FileText, phase: 3 },
   { label: "RAID Register", href: "/raid", icon: ShieldAlert, phase: 2 },
   { label: "Decision Log", href: "/decisions", icon: Gavel, phase: 2 },
-  { label: "Architecture", href: "/architecture", icon: Network, phase: 4 },
+  { label: "Enterprise Data Map", href: "/architecture", icon: Network, phase: 4 },
   { label: "Approvals", href: "/approvals", icon: CheckCircle2, phase: 3 },
   { label: "Reports", href: "/reports", icon: Presentation, phase: 5 },
   { label: "Audit Trail", href: "/audit", icon: History, phase: 3 },

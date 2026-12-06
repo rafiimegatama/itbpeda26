@@ -35,6 +35,8 @@ Defines every core entity: fields, primary keys (PK), foreign keys (FK), require
 | `ApprovalStatus` | `PENDING` · `APPROVED` · `REJECTED` · `CHANGES_REQUESTED` · `APPLIED` |
 | `ArchScope` | `PROJECT` · `INITIATIVE` · `AIPL_CONSOLIDATED` |
 | `NodeCategory` | `SYSTEM` · `APPLICATION` · `DATABASE` · `API` · `INTEGRATION` · `INFRASTRUCTURE` · `VENDOR` · `DATAFLOW_TARGET` · `OTHER` |
+| `NodeStatus` (EDA Map) | `PLANNED` · `IN_PROGRESS` · `AT_RISK` · `DONE` |
+| `Criticality` (EDA Map) | `CRITICAL` · `HIGH` · `MODERATE` · `NON_CRITICAL` |
 | `RelationshipType` | `DATA_FLOW` · `DEPENDENCY` · `INTEGRATION` · `API_CALL` · `HOSTS` · `OTHER` |
 | `ReportType` | `PORTFOLIO_OVERVIEW` · `PROJECT_STATUS` · `PROJECT_PROGRESS` · `MILESTONE_TIMELINE` · `RAID_REVIEW` · `DECISION_ACTION` · `ARCH_LANDSCAPE` · `AIPL_CONSOLIDATED` · `INITIATIVE_REPORT` |
 | `ReportStatus` | `DRAFT` · `PREVIEW` · `EXPORTED` · `PUBLISHED` |
@@ -185,6 +187,8 @@ Modeled as one table `RaidItem` discriminated by `type` (RaidType), preserving a
 | sourceType | SourceType | ✔ | default MANUAL |
 | dependsOnEntityType | string | ✖ | for DEPENDENCY linkage |
 | dependsOnEntityId | string | ✖ | |
+| **archNodeId** | string (FK→ArchitectureNode) | ✖ | EDA Map: RAID attached to an architecture node |
+| **mitigation** | string | ✖ | EDA Map |
 
 ### 15. Decision
 | Field | Type | Req | Notes |
@@ -221,22 +225,30 @@ Modeled as one table `RaidItem` discriminated by `type` (RaidType), preserving a
 | projectId | string (FK→Project) | ✖ | req when scopeType=PROJECT |
 | initiativeId | string (FK→Initiative) | ✖ | req when scopeType=INITIATIVE |
 | label | string | ✔ | |
-| category | NodeCategory | ✔ | |
-| description | string | ✖ | |
+| category | NodeCategory | ✔ | default OTHER |
+| description | string | ✖ | notes |
 | vendor | string | ✖ | no invented values (FR-ARC-010) |
 | dataConfidence | DataConfidence | ✔ | default PLACEHOLDER |
 | positionX | float | ✔ | canvas layout |
 | positionY | float | ✔ | |
+| **parentId** | string (FK→ArchitectureNode, self) | ✖ | EDA Map (Phase 4); null = top-level surrounding; project root is virtual (derived from Project, not stored) |
+| **status** | NodeStatus | ✖ | PLANNED/IN_PROGRESS/AT_RISK/DONE |
+| **criticality** | Criticality | ✖ | CRITICAL/HIGH/MODERATE/NON_CRITICAL |
+| **ownerStakeholderId** | string (FK→Stakeholder) | ✖ | PIC; change-when-filled = HIGH |
+| **targetDate** | datetime | ✖ | |
+| **baselineDate** | datetime | ✖ | first target; does not move with target; change = HIGH |
+| **isPinned** | boolean | ✔ | default false; manual position; move = no audit |
 
 ### 18. ArchitectureRelationship
 | Field | Type | Req | Notes |
 |-------|------|-----|-------|
 | id | string (PK) | ✔ | |
-| sourceNodeId | string (FK→ArchitectureNode) | ✔ | |
-| targetNodeId | string (FK→ArchitectureNode) | ✔ | |
-| type | RelationshipType | ✔ | |
+| sourceNodeId | string (FK→ArchitectureNode) | ✔ | source → target = "source influences target" |
+| targetNodeId | string (FK→ArchitectureNode) | ✔ | may be in a different project (cross-project dependency) |
+| type | RelationshipType | ✔ | DEPENDENCY for EDA deps |
 | label | string | ✖ | |
 | dataConfidence | DataConfidence | ✔ | default PLACEHOLDER |
+| *(unique)* | (sourceNodeId, targetNodeId, type) | ✔ | no duplicate links; self-link blocked in service |
 
 ### 19. ApprovalRequest
 | Field | Type | Req | Notes |
@@ -296,6 +308,16 @@ Modeled as one table `RaidItem` discriminated by `type` (RaidType), preserving a
 | lastFileName | string | ✖ | |
 | lastVersion | string | ✖ | |
 | configPayload | json | ✖ | non-secret config only; **no credentials in DB/source** |
+
+### 24. ProjectBudget (EDA Map, Phase 4)
+| Field | Type | Req | Notes |
+|-------|------|-----|-------|
+| id | string (PK) | ✔ | |
+| projectId | string (FK→Project) | ✔ | unique (one budget per project) |
+| plannedAmount | float | ✖ | Rp juta by default |
+| actualAmount | float | ✖ | Rp juta |
+| unit | string | ✔ | default IDR_JUTA |
+| dataConfidence | DataConfidence | ✔ | default PLACEHOLDER |
 
 ### 23. User
 | Field | Type | Req | Notes |

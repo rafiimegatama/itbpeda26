@@ -30,6 +30,10 @@ Companion to `DATA_MODEL.md`. Diagram uses Mermaid `erDiagram` syntax (renders i
 | Stakeholder | Project (owner/PIC) | 1 : N (optional) | Project.ownerStakeholderId |
 | Project | ArchitectureNode | 1 : N (scope=PROJECT) | ArchitectureNode.projectId |
 | Initiative | ArchitectureNode | 1 : N (scope=INITIATIVE) | ArchitectureNode.initiativeId |
+| ArchitectureNode | ArchitectureNode (self) | 1 : N (EDA tree) | ArchitectureNode.parentId |
+| Stakeholder | ArchitectureNode (owner/PIC) | 1 : N (optional) | ArchitectureNode.ownerStakeholderId |
+| ArchitectureNode | RaidItem | 1 : N (optional) | RaidItem.archNodeId |
+| Project | ProjectBudget | 1 : 1 (optional) | ProjectBudget.projectId (unique) |
 | ArchitectureNode | ArchitectureRelationship (source) | 1 : N | ArchitectureRelationship.sourceNodeId |
 | ArchitectureNode | ArchitectureRelationship (target) | 1 : N | ArchitectureRelationship.targetNodeId |
 | User | ApprovalRequest (requester) | 1 : N | ApprovalRequest.requestedByUserId |
@@ -86,6 +90,10 @@ erDiagram
 
     ARCHITECTURE_NODE ||--o{ ARCHITECTURE_RELATIONSHIP : "source"
     ARCHITECTURE_NODE ||--o{ ARCHITECTURE_RELATIONSHIP : "target"
+    ARCHITECTURE_NODE ||--o{ ARCHITECTURE_NODE : "parent_of (EDA tree)"
+    ARCHITECTURE_NODE ||--o{ RAID_ITEM : "eda_raid"
+    STAKEHOLDER ||--o{ ARCHITECTURE_NODE : "pic"
+    PROJECT ||--o| PROJECT_BUDGET : "has"
 
     APPROVAL_REQUEST ||--o{ AUDIT_LOG : "produces"
 
@@ -197,8 +205,23 @@ erDiagram
         string scopeType "PROJECT/INITIATIVE/AIPL_CONSOLIDATED"
         string projectId FK
         string initiativeId FK
+        string parentId FK "EDA tree; root is virtual"
         string label
         string category
+        string status "PLANNED/IN_PROGRESS/AT_RISK/DONE"
+        string criticality "CRITICAL/HIGH/MODERATE/NON_CRITICAL"
+        string ownerStakeholderId FK
+        datetime targetDate
+        datetime baselineDate
+        bool isPinned
+        string dataConfidence
+    }
+    PROJECT_BUDGET {
+        string id PK
+        string projectId FK "unique"
+        float plannedAmount
+        float actualAmount
+        string unit "IDR_JUTA"
         string dataConfidence
     }
     ARCHITECTURE_RELATIONSHIP {

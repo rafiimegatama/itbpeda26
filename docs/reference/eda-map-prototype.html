@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peta Enterprise Data Analytics</title>
+<script>window.__hostTheme=document.documentElement.getAttribute('data-theme')</script>
+<script>/* apply the saved theme before first paint */
+try{const t=localStorage.getItem('eda-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+/* Layout: compact top bar, project switcher, KPI strip, view tabs, full workspace, detail drawer only when an item is selected. */
+:root{color-scheme:light;--bg:#f6f7f9;--card:#fff;--soft:#f0f2f5;--ink:#111827;--mute:#566074;--line:#dfe3ea;--acc:#0f3d6e;--on:#fff;--c1:#b42318;--c2:#b54708;--c3:#856404;--c4:#667085;--c5:#067647;--ok:#067647;--run:#175cd3;--risk:#b54708;--plan:#667085;--dep:#8e2a9e;--shadow:0 1px 2px rgb(16 24 40/.07)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0c111b;--card:#151c2a;--soft:#1d2638;--ink:#e8edf5;--mute:#a1acc0;--line:#2b364b;--acc:#84b6f0;--on:#08182b;--c1:#ff8f85;--c2:#ffad6a;--c3:#e6c25a;--c4:#98a2b3;--c5:#5fd39a;--ok:#5fd39a;--run:#7cb7ff;--risk:#ffad6a;--plan:#98a2b3;--dep:#e18cef;--shadow:none}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0c111b;--card:#151c2a;--soft:#1d2638;--ink:#e8edf5;--mute:#a1acc0;--line:#2b364b;--acc:#84b6f0;--on:#08182b;--c1:#ff8f85;--c2:#ffad6a;--c3:#e6c25a;--c4:#98a2b3;--c5:#5fd39a;--ok:#5fd39a;--run:#7cb7ff;--risk:#ffad6a;--plan:#98a2b3;--dep:#e18cef;--shadow:none}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+button,input,select,textarea,summary{font:inherit;color:inherit}
+button,input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 11px;min-height:36px}
+button{cursor:pointer;transition:background .15s}button:hover:not(:disabled){background:var(--soft)}
+button.pri,button.pri:hover:not(:disabled){background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h1{font-size:15px;margin:0;letter-spacing:-.01em}h2{font-size:15px;margin:0 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mute{color:var(--mute);font-size:12px}
+[hidden]{display:none!important}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:8px 16px 0}
+.bar{display:flex;gap:8px;align-items:center}.grow{flex:1;min-width:0}
+.scroll{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:center}.scroll>*{flex:none;white-space:nowrap}
+#tabs{margin-top:8px;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none}
+#tabs button{white-space:nowrap;border-radius:99px;min-height:32px;padding:3px 13px}
+#kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+#kpi button{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;text-align:left;padding:5px 10px;background:var(--soft);border-color:transparent;line-height:1.2}
+#kpi b{font-size:19px;font-variant-numeric:tabular-nums}#kpi span{font-size:11px;color:var(--mute)}
+#kpi button[aria-pressed="true"]{border-color:var(--acc)}
+#alerts{margin-top:6px;gap:6px}#alerts button{min-height:28px;padding:1px 10px;font-size:12px;border-radius:99px}
+#views{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-top:4px;gap:2px}
+#views button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mute);white-space:nowrap}
+#views button[aria-current]{border-bottom-color:var(--acc);color:var(--ink);font-weight:600}
+#filters{padding:7px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+#filters input{width:180px}
+#more{position:relative}#more summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:8px;min-height:36px;padding:7px 11px}
+#more summary::-webkit-details-marker{display:none}
+#more div{position:absolute;right:0;top:42px;z-index:4;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:6px;width:210px;max-height:65vh;overflow:auto;box-shadow:0 8px 24px rgb(0 0 0/.25)}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0;min-height:0;overflow:hidden;background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/22px 22px}
+#svg{width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#legend{position:absolute;left:12px;top:8px;right:12px;font-size:11px;color:var(--mute);pointer-events:none}
+#zoom{position:absolute;right:12px;bottom:12px;gap:4px;box-shadow:var(--shadow)}#zoom button{min-width:38px}
+aside{width:320px;background:var(--card);border-left:1px solid var(--line);padding:14px 16px;overflow:auto}
+aside.empty{display:none}
+aside label{display:block;font-size:12px;color:var(--mute);margin:10px 0 3px}
+aside input,aside select,aside textarea{width:100%}
+aside details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}aside summary{cursor:pointer;font-weight:600;min-height:32px}
+.node{cursor:pointer}.node rect{fill:var(--card);stroke-width:1.6}
+.node text{fill:var(--ink);font-size:13px;pointer-events:none}
+.node.drop rect{stroke:var(--acc)!important;stroke-width:5!important;stroke-dasharray:6 3}
+#table{position:absolute;inset:0;overflow:auto;background:var(--bg);padding:12px 16px 32px}
+#table table{border-collapse:separate;border-spacing:0;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:var(--shadow)}
+#table th,#table td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+#table tr:last-child>*{border-bottom:0}
+#table th{font-size:11px;color:var(--mute);background:var(--soft);font-weight:600;overflow-wrap:normal}
+#table td button{border:0;background:none;padding:0;min-height:28px;text-align:left;color:var(--acc);font-weight:600}
+#table td button{white-space:nowrap}#table td:first-child button{white-space:normal}
+#table .m{text-align:center}#table .m button{width:100%;text-align:center;font-size:18px}
+#table h2{margin:16px 0 8px}#table h2:first-child{margin-top:0}
+.tag{display:inline-block;font-size:11px;font-weight:700;border:1px solid;border-radius:99px;padding:0 8px;white-space:nowrap}
+.rm{display:grid;grid-template-columns:minmax(120px,220px) 1fr;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:5px 0}
+.rm button{border:0;background:none;padding:0;color:var(--acc);font-weight:600;min-height:26px;text-align:left}
+.track{position:relative;height:28px;margin:0 10px}.track span{position:absolute;transform:translateX(-50%);top:3px;font-size:16px}
+.track .now{position:absolute;top:0;bottom:0;border-left:2px solid var(--acc)}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:440px;margin:auto;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;z-index:5}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(560px,94vw);max-height:90%;padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog textarea{width:100%;min-height:130px;font:12px/1.5 ui-monospace,monospace}
+@media (max-width:760px){
+ header{padding:6px 10px 0}h1 small,.wide{display:none}
+ #kpi{gap:4px;margin-top:6px}#kpi button{flex-direction:column;gap:0;align-items:flex-start;padding:4px 6px}#kpi b{font-size:17px}#kpi span{font-size:10px}
+ #alerts{flex-wrap:nowrap;overflow-x:auto}#alerts>*{flex:none}
+ #filters{padding:6px 10px}#filters input{width:130px}
+ main{flex-direction:column}aside{width:auto;border-left:0;border-top:1px solid var(--line);max-height:55%;border-radius:14px 14px 0 0;box-shadow:0 -6px 20px rgb(0 0 0/.18)}
+ main:has(aside:not(.empty)) #legend{display:none}
+ #table{padding:8px 8px 32px}#table th,#table td{padding:6px;font-size:12px}.opt{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1 class="grow">EDA Portfolio <small class="mute">· Mockup, data fiktif</small></h1>
+    <button id="theme" aria-label="Ganti tema"></button>
+    <button id="imp" class="pri">Impor<span class="wide"> CSV</span></button>
+    <details id="more"><summary aria-label="Menu lainnya">⋯</summary><div>
+      <button id="mode">Tampilan: Radial</button><button id="csvOut">Ekspor CSV</button><button id="export">Salin JSON</button><button id="reset">Reset</button></div></details>
+  </div>
+  <nav class="row" id="tabs" aria-label="Pilih project"></nav>
+  <div id="kpi"></div>
+  <div class="row" id="alerts"></div>
+  <nav id="views" aria-label="Pilih tampilan"><button data-v="map">Peta</button><button data-v="list">Daftar</button><button data-v="matrix">Matriks</button><button data-v="roadmap">Roadmap</button><button data-v="raid">RAID</button><button data-v="portfolio">Portfolio</button><button data-v="budget">Budget</button><button data-v="history">Riwayat</button><button data-v="report">Laporan</button></nav>
+</header>
+<div id="filters" class="scroll">
+  <input id="q" type="search" placeholder="Cari item…" aria-label="Cari item">
+  <select id="fc" aria-label="Filter kekritisan"></select>
+  <select id="fs" aria-label="Filter status"></select>
+  <button id="undo" disabled>Urungkan</button>
+</div>
+
+
+<main>
+  <div id="stage">
+    <svg id="svg" role="img" aria-label="Mind map project Enterprise Data Analytics"><g id="view"></g></svg>
+    <div id="legend">C Critical · H High · M Moderate · N Non Critical<br>✓ selesai · ▶ berjalan · ! berisiko · ○ direncanakan · garis putus = dependensi<br>Ketuk item untuk detail. Seret ke item lain untuk memindahkan.</div>
+    <div id="table" hidden></div>
+    <div id="zoom" class="row"><button id="zin" aria-label="Perbesar">+</button><button id="zout" aria-label="Perkecil">−</button><button id="fit">Pas layar</button></div>
+  </div>
+  <aside id="panel"></aside>
+</main>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg" aria-labelledby="dh">
+  <h2 id="dh">Impor surrounding dari CSV</h2>
+  <p class="mute">Kolom: <b>nama</b> (wajib), <b>induk</b> (kosong = surrounding utama), kekritisan (Critical, High, Moderate, Non Critical), status, target (YYYY-MM-DD), pic, catatan, dependensi (pisahkan dengan |). Di Excel pilih Save As → CSV UTF-8.</p>
+  <div class="row"><button id="tplSave">Unduh template</button><button id="tplFill">Isi contoh</button></div>
+  <p><label for="file" class="mute">Pilih file CSV</label><br><input id="file" type="file" accept=".csv,.txt,text/csv"></p>
+  <label for="csv" class="mute">Atau tempel isinya (boleh salin langsung dari sel Excel)</label>
+  <textarea id="csv"></textarea>
+  <p class="row"><label><input type="radio" name="how" value="merge" checked style="min-height:0"> Gabungkan dengan peta ini</label><label><input type="radio" name="how" value="replace" style="min-height:0"> Ganti seluruh peta ini</label></p>
+  <div id="preview" class="mute" aria-live="polite"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:10px"><button id="close">Batal</button><button id="apply" class="pri" disabled>Terapkan</button></div>
+</dialog>
+<script>
+const ST={done:['Selesai','--ok'],run:['Berjalan','--run'],risk:['Berisiko','--risk'],plan:['Direncanakan','--plan']};
+const CR={critical:['Critical','--c1','C'],high:['High','--c2','H'],moderate:['Moderate','--c3','M'],noncritical:['Non Critical','--c4','N']};
+const GL={done:'✓',run:'▶',risk:'!',plan:'○'};
+const RANK=Object.keys(CR),SR=['risk','run','plan','done'];
+const CRIT={critical:['Golden Record','Matching Rules','Match & Merge','Model Risk','Feature Store','Credit Scoring','Fraud Detection','Risk & Compliance','Rekonsiliasi','Cutover','CDC Streaming','Access Control','Target Cabang','Role Akses','NPL'],
+ high:['Customer 360','Domain Master','Data Quality','Cleansing','Core Banking','Validasi Model','Privasi Data','Data & Fitur','Migrasi','Ingestion','Silver Clean','Gold Mart','KPI Cabang','Model Data','UAT','Loan System','Funding','Lending'],
+ noncritical:['Training','Labeling','Chatbot Layanan','Monitoring Biaya','Pilot Cabang','Ranking Cabang','Sync Downstream']};
+const critOf=name=>Object.keys(CRIT).find(k=>CRIT[k].includes(name))||'moderate';
+const KEY='eda-map-v2';
+const PROJECTS={
+ mdm:{tab:'Master Data Mgmt',root:'Master Data Mgmt',groups:[
+  ['Domain Master',[['Customer 360','run'],['Product Master','plan'],['Branch Master','done'],['Reference Data','run']]],
+  ['Sumber Sistem',[['Core Banking','done'],['CRM','run'],['Loan System','run']]],
+  ['Match & Merge',[['Matching Rules','risk'],['Golden Record','plan'],['Deduplikasi','run']]],
+  ['Data Quality',[['Profiling','done'],['Cleansing','run'],['Monitoring DQ','plan']]],
+  ['Stewardship',[['Data Owner','run'],['Approval Workflow','plan']]],
+  ['Distribusi',[['API Master','plan'],['Sync Downstream','plan']]]],
+  deps:[['Matching Rules','Golden Record'],['Cleansing','Matching Rules'],['Golden Record','API Master']]},
+ ai:{tab:'Product Line AI',root:'Product Line AI',groups:[
+  ['Use Case',[['Credit Scoring','run'],['Fraud Detection','run'],['Next Best Offer','plan'],['Chatbot Layanan','plan']]],
+  ['Data & Fitur',[['Feature Store','risk'],['Data Training','run'],['Labeling','plan']]],
+  ['Model Dev',[['Eksperimen','run'],['Validasi Model','plan']]],
+  ['MLOps',[['Model Registry','plan'],['Deployment','plan'],['Drift Monitoring','plan']]],
+  ['Risk & Compliance',[['Model Risk','risk'],['Explainability','plan'],['Privasi Data','run']]],
+  ['Adopsi Bisnis',[['Pilot Cabang','plan'],['Benefit Tracking','plan']]]],
+  deps:[['Feature Store','Data Training'],['Validasi Model','Deployment'],['Model Risk','Credit Scoring']]},
+ lake:{tab:'New Data Lakehouse',root:'New Lakehouse',groups:[
+  ['Ingestion',[['Batch Pipeline','run'],['CDC Streaming','risk'],['API & File','run']]],
+  ['Storage Layer',[['Bronze Raw','done'],['Silver Clean','run'],['Gold Mart','plan']]],
+  ['Compute',[['ETL Engine','done'],['Query Engine','run']]],
+  ['Governance',[['Data Catalog','run'],['Lineage','plan'],['Access Control','run']]],
+  ['Migrasi',[['Inventory DWH','done'],['Migrasi Job','run'],['Rekonsiliasi','risk'],['Cutover','plan']]],
+  ['Infra & Operasi',[['Environment','done'],['DR & Backup','plan'],['Monitoring Biaya','plan']]]],
+  deps:[['CDC Streaming','Bronze Raw'],['Silver Clean','Gold Mart'],['Rekonsiliasi','Cutover']]},
+ branch:{tab:'Branch Performance',root:'Branch Dashboard',groups:[
+  ['KPI Cabang',[['Funding','done'],['Lending','done'],['Fee Based Income','run'],['NPL','run']]],
+  ['Sumber Data',[['Core Banking','done'],['Loan System','run'],['Target Cabang','risk']]],
+  ['Data Mart',[['Model Data','run'],['Refresh Harian','plan']]],
+  ['Visualisasi',[['Ringkasan Nasional','run'],['Drilldown Cabang','plan'],['Ranking Cabang','plan']]],
+  ['Pengguna',[['Direksi','plan'],['Kepala Wilayah','plan'],['Kepala Cabang','plan']]],
+  ['Akses & Rilis',[['Role Akses','run'],['UAT','plan'],['Training','plan']]]],
+  deps:[['Target Cabang','Ranking Cabang'],['Model Data','Drilldown Cabang'],['Role Akses','UAT']]}
+};
+function seed(key){
+  let n=0;const nodes=[],id={},P=PROJECTS[key];
+  const add=(name,parent,status)=>{const i='N'+(++n);nodes.push({id:i,name,parent,status,crit:critOf(name),owner:'',note:''});return i};
+  const root=add(P.root,null,'run');
+  P.groups.forEach(([g,ks])=>{const p=add(g,root,ks.every(k=>k[1]==='plan')?'plan':'run');ks.forEach(([k,st])=>id[k]=add(k,p,st))});
+  return {nodes,deps:P.deps.map(([a,b])=>[id[a],id[b]]),next:n+1};
+}
+let DB;try{DB=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!DB||!DB.mdm)DB=Object.fromEntries(Object.keys(PROJECTS).map(k=>[k,seed(k)]));
+const migrate=m=>m.nodes.forEach(n=>{if(!CR[n.crit])n.crit=critOf(n.name)});
+Object.values(DB).forEach(migrate);
+let cur='mdm',S=DB[cur],page='map',fc='';
+let sel=null,mode='radial',filter=null,query='',hist=[],collapsed=new Set(),pos={},armed='';
+let cam={x:0,y:0,k:1};
+const $=s=>document.querySelector(s),svg=$('#svg'),view=$('#view');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const by=id=>S.nodes.find(n=>n.id===id),root=()=>S.nodes.find(n=>!n.parent),kids=id=>S.nodes.filter(n=>n.parent===id);
+const open=id=>collapsed.has(id)?[]:kids(id);
+let save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
+const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>30)hist.shift()};
+const W=n=>Math.min(220,Math.max(112,n.name.length*7.6+60));
+const short=s=>s.length>22?s.slice(0,21)+'…':s;
+const leaves=n=>{const c=open(n.id);return c.length?c.reduce((a,k)=>a+leaves(k),0):1};
+function layout(){
+  pos={};const r=root();pos[r.id]={x:0,y:0};
+  if(mode==='radial'){
+    const total=leaves(r),R=Math.max(210,total*13);
+    const walk=(n,a0,a1,d)=>{let a=a0;const sum=leaves(n);open(n.id).forEach(c=>{const span=(a1-a0)*leaves(c)/sum,m=a+span/2;
+      const rad=d===0?R*.8:R*(.8+d*.85)+(open(c.id).length?0:(Math.round(m/(2*Math.PI)*total)%2)*48);
+      pos[c.id]={x:Math.cos(m)*rad*1.25,y:Math.sin(m)*rad};walk(c,a,a+span,d+1);a+=span})};
+    walk(r,-Math.PI/2,1.5*Math.PI,0);
+  }else{
+    let y=0;const walk=(n,d)=>{const c=open(n.id);if(!c.length){pos[n.id]={x:d*230,y};y+=48}else{c.forEach(k=>walk(k,d+1));pos[n.id]={x:d*230,y:(pos[c[0].id].y+pos[c.at(-1).id].y)/2}}};
+    walk(r,0);
+  }
+  S.nodes.forEach(n=>{if(pos[n.id]&&n[mode])pos[n.id]={...n[mode]}});
+}
+const camera=()=>view.setAttribute('transform',`translate(${cam.x},${cam.y}) scale(${cam.k})`);
+function fit(){
+  const v=Object.values(pos),xs=v.map(p=>p.x),ys=v.map(p=>p.y),b=svg.getBoundingClientRect();
+  const x0=Math.min(...xs)-110,x1=Math.max(...xs)+110,y0=Math.min(...ys)-40,y1=Math.max(...ys)+60;
+  cam.k=Math.min(1.2,b.width/(x1-x0),b.height/(y1-y0));
+  cam.x=b.width/2-(x0+x1)/2*cam.k;cam.y=b.height/2-(y0+y1)/2*cam.k;camera();
+}
+function draw(){
+  layout();
+  const vis=S.nodes.filter(n=>pos[n.id]);
+  const dim=n=>!match(n);
+  let h=vis.filter(n=>n.parent).map(n=>{const a=pos[n.parent],b=pos[n.id],mx=(a.x+b.x)/2;
+    const d=mode==='tree'?`M${a.x} ${a.y}C${mx} ${a.y} ${mx} ${b.y} ${b.x} ${b.y}`:`M${a.x} ${a.y}L${b.x} ${b.y}`;
+    return `<path d="${d}" fill="none" stroke="var(--line)" stroke-width="2"/>`}).join('');
+  h+=S.deps.filter(([a,b])=>pos[a]&&pos[b]).map(([a,b])=>{const p=pos[a],q=pos[b],on=sel===a||sel===b;
+    return `<path d="M${p.x} ${p.y}Q${(p.x+q.x)/4} ${(p.y+q.y)/4} ${q.x} ${q.y}" fill="none" stroke="var(--dep)" stroke-width="${on?2.6:1.3}" stroke-dasharray="6 5" opacity="${on?1:.55}"/>`}).join('');
+  h+=vis.map(n=>{const p=pos[n.id],w=W(n),top=!n.parent,hid=collapsed.has(n.id)?kids(n.id).length:0,[cl,cv,cc]=CR[n.crit];
+    return `<g class="node" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.name)}, ${cl}, ${ST[n.status][0]}" transform="translate(${p.x},${p.y})" opacity="${dim(n)&&!top?.18:1}">
+    <rect x="${-w/2}" y="${top?-24:-17}" width="${w}" height="${top?48:34}" rx="6" style="stroke:${sel===n.id?'var(--acc)':top?'var(--acc)':`var(${cv})`};stroke-width:${sel===n.id?3.5:n.crit==='critical'?2.6:1.3}${top?';fill:var(--acc)':''}"/>
+    ${top?'':`<rect x="${-w/2+6}" y="-9" width="18" height="18" rx="4" style="fill:var(${cv});stroke:none"/><text x="${-w/2+15}" y="4" text-anchor="middle" style="fill:var(--card);font-size:11px;font-weight:700">${cc}</text><text x="${w/2-12}" y="4.5" text-anchor="middle" style="fill:var(--mute)">${GL[n.status]}</text>`}
+    <text x="${top?0:6}" y="4.5" text-anchor="middle" style="${top?'fill:var(--on);font-weight:700;font-size:15px':n.parent===root().id?'font-weight:700':''}">${esc(short(n.name))}${hid?` (+${hid})`:''}</text></g>`}).join('');
+  view.innerHTML=h;camera();stats();
+  $('#undo').disabled=!hist.length;
+}
+let match=n=>(!filter||(filter==='open'?n.status!=='done':n.status===filter))&&(!fc||n.crit===fc)&&(!query||n.name.toLowerCase().includes(query));
+const tag=k=>`<span class="tag" style="color:var(${CR[k][1]})">${CR[k][0]}</span>`;
+function stats(){
+  const it=S.nodes.filter(n=>n.parent),done=it.filter(n=>n.status==='done').length;
+  const k=(id,v,l,on,col)=>`<button data-kpi="${id}" aria-pressed="${on}"><b ${col?`style="color:var(${col})"`:''}>${v}</b><span>${l}</span></button>`;
+  $('#kpi').innerHTML=k('all',it.length,'Total item',!filter&&!fc)+k('crit',it.filter(n=>n.crit==='critical'&&n.status!=='done').length,'Critical terbuka',fc==='critical'&&filter==='open','--c1')+k('risk',it.filter(n=>n.status==='risk').length,'Berisiko',filter==='risk'&&!fc,'--c2')+k('done',(it.length?Math.round(done/it.length*100):0)+'%','Selesai',filter==='done'&&!fc);
+  const opts=(all,o,v)=>`<option value="">${all}</option>`+o.map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('');
+  $('#fc').innerHTML=opts('Semua kekritisan',RANK.map(k=>[k,CR[k][0]]),fc);
+  $('#fs').innerHTML=opts('Semua status',[...Object.entries(ST).map(([k,v])=>[k,v[0]]),['open','Belum selesai']],filter||'');
+  document.querySelectorAll('#views button').forEach(b=>b.dataset.v===page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  table();
+}
+function table(){
+  const T=$('#table');T.hidden=page==='map';$('#zoom').hidden=$('#legend').hidden=page!=='map';
+  if(page==='list'){
+    const rows=S.nodes.filter(n=>n.parent&&match(n)).sort((a,b)=>RANK.indexOf(a.crit)-RANK.indexOf(b.crit)||SR.indexOf(a.status)-SR.indexOf(b.status)||a.name.localeCompare(b.name));
+    T.innerHTML=`<p class="mute">Urut dari yang paling kritis. ${rows.length} item ditampilkan.</p><table><tr><th>Item</th><th>Kekritisan</th><th>Status</th><th class="opt">Surrounding</th><th class="opt">PIC</th></tr>${rows.map(n=>`<tr><td><button data-open="${n.id}">${esc(n.name)}</button></td><td>${tag(n.crit)}</td><td>${GL[n.status]} ${ST[n.status][0]}</td><td class="opt">${esc(by(n.parent).name)}</td><td class="opt">${esc(n.owner||'Belum ada')}</td></tr>`).join('')}</table>`;
+  }else if(page==='matrix'){
+    T.innerHTML=`<p class="mute">Jumlah item per kekritisan dan status. Ketuk angka untuk melihat daftarnya.</p><table><tr><th>Kekritisan</th>${SR.map(s=>`<th class="m">${ST[s][0]}</th>`).join('')}</tr>${RANK.map(c=>`<tr><th>${tag(c)}</th>${SR.map(s=>{const v=S.nodes.filter(n=>n.parent&&n.crit===c&&n.status===s).length;
+      return `<td class="m" style="${v&&s!=='done'&&(c==='critical'||c==='high')?`background:color-mix(in srgb,var(${CR[c][1]}) ${s==='risk'?30:12}%,transparent)`:''}">${v?`<button data-cell="${c},${s}" aria-label="${v} item ${CR[c][0]} ${ST[s][0]}">${v}</button>`:'–'}</td>`}).join('')}</tr>`).join('')}</table>`;
+  }
+}
+function panel(){
+  const n=by(sel),P=$('#panel');P.classList.toggle('empty',!n);
+  if(!n){P.innerHTML='<h2>Cara pakai</h2><p>Ketuk node untuk melihat detail, menambah cabang, atau menghapusnya.</p><p class="mute">Huruf di node = kekritisan (C Critical, H High, M Moderate, N Non Critical). Simbol = status (✓ selesai, ▶ berjalan, ! berisiko, ○ direncanakan). Garis putus-putus = dependensi.</p><p class="mute"><b>Seret node ke atas node lain</b> untuk memindahkannya ke surrounding itu. Seret ke area kosong untuk sekadar mengatur posisi, atau seret latar untuk menggeser peta. Cubit atau pakai tombol + dan − untuk zoom.</p>';return}
+  const deps=S.deps.filter(d=>d.includes(n.id)),name=i=>esc(by(i).name),desc=new Set([n.id]);
+  P.innerHTML=`<div class="row" style="justify-content:space-between"><h2>${esc(n.name)}</h2><button id="shut" aria-label="Tutup detail">✕</button></div>
+  <div class="row"><input id="newName" placeholder="Nama cabang baru" aria-label="Nama cabang baru" style="flex:1;width:auto"><button class="pri" id="addNode">Tambah</button></div>
+  ${n.parent?`<label for="fParent">Berada di bawah (pindahkan surrounding)</label><select id="fParent">${S.nodes.filter(m=>!subtree(n.id).includes(m.id)).map(m=>`<option value="${m.id}" ${m.id===n.parent?'selected':''}>${esc(m.name)}</option>`).join('')}</select>`:''}
+  <label for="fName">Nama</label><input id="fName" data-k="name" value="${esc(n.name)}" maxlength="60">
+  <label for="fCrit">Kekritisan</label><select id="fCrit" data-k="crit">${RANK.map(k=>`<option value="${k}" ${k===n.crit?'selected':''}>${CR[k][0]}</option>`).join('')}</select>
+  <label for="fStatus">Status</label><select id="fStatus" data-k="status">${Object.entries(ST).map(([k,[l]])=>`<option value="${k}" ${k===n.status?'selected':''}>${l}</option>`).join('')}</select>
+  <label for="fOwner">Penanggung jawab</label><input id="fOwner" data-k="owner" value="${esc(n.owner)}">
+  <label for="fNote">Catatan</label><textarea id="fNote" data-k="note" rows="2">${esc(n.note)}</textarea>
+  <label for="fDep">Dependensi</label>
+  <select id="fDep"><option value="">+ Hubungkan ke…</option>${S.nodes.filter(m=>m.id!==n.id&&!deps.some(d=>d.includes(m.id))).map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select>
+  ${deps.map(([a,b])=>`<div class="row" style="justify-content:space-between;margin-top:6px"><span>${name(a===n.id?b:a)}</span><button data-undep="${a},${b}">Lepas</button></div>`).join('')}
+  <div class="row" style="margin-top:12px">${kids(n.id).length&&n.parent?`<button id="fold">${collapsed.has(n.id)?'Buka cabang':'Lipat cabang'}</button>`:''}
+  ${n.parent?`<button id="del" style="color:var(--risk)">${armed===n.id?`Ya, hapus ${count(n.id)} node`:'Hapus'}</button>`:''}</div>`;
+}
+const subtree=id=>[id,...kids(id).flatMap(k=>subtree(k.id))];
+const count=id=>subtree(id).length;
+const clearPos=()=>S.nodes.forEach(n=>{delete n.radial;delete n.tree});
+const all=()=>{save();draw();panel()};
+let select=id=>{sel=id;armed='';draw();panel()};
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#more summary'))$('#more').open=false;
+  const b=e.target.closest('button');if(!b)return;const n=by(sel),d=b.dataset;
+  if(d.v){page=d.v;draw();if(page==='map')fit()}
+  else if(d.kpi){fc=d.kpi==='crit'?'critical':'';filter={crit:'open',risk:'risk',done:'done'}[d.kpi]||null;if(d.kpi!=='all'&&page==='matrix')page='list';draw()}
+  else if(d.cell){[fc,filter]=d.cell.split(',');page='list';draw()}
+  else if(d.open)select(d.open);
+  else if(b.id==='shut')select(null);
+  else if(b.dataset.p){cur=b.dataset.p;S=DB[cur];sel=null;armed='';filter=null;fc='';query='';$('#q').value='';hist=[];collapsed.clear();tabs();draw();panel();fit()}
+  else if(b.dataset.undep){snap();S.deps=S.deps.filter(d=>d.join()!==b.dataset.undep);all()}
+  else if(b.id==='addNode'){const v=$('#newName').value.trim();if(!v){$('#newName').focus();return}snap();const id='N'+S.next++;S.nodes.push({id,name:v.slice(0,60),parent:n.id,status:'plan',crit:'moderate',owner:n.owner,note:''});collapsed.delete(n.id);clearPos();all();fit()}
+  else if(b.id==='del'){if(armed!==n.id){armed=n.id;panel();return}snap();const gone=new Set(subtree(n.id));S.nodes=S.nodes.filter(m=>!gone.has(m.id));S.deps=S.deps.filter(d=>!d.some(i=>gone.has(i)));sel=null;armed='';clearPos();all();fit()}
+  else if(b.id==='fold'){collapsed.has(n.id)?collapsed.delete(n.id):collapsed.add(n.id);all();fit()}
+  else if(b.id==='undo'){if(!hist.length)return;S=DB[cur]=JSON.parse(hist.pop());if(!by(sel))sel=null;all()}
+  else if(b.id==='mode'){mode=mode==='radial'?'tree':'radial';b.textContent='Tampilan: '+(mode==='radial'?'Radial':'Pohon');draw();fit()}
+  else if(b.id==='fit')fit();
+  else if(b.id==='zin'||b.id==='zout'){const r=svg.getBoundingClientRect();zoom(b.id==='zin'?1.25:.8,r.width/2,r.height/2)}
+  else if(b.id==='export'){Promise.resolve().then(()=>navigator.clipboard.writeText(JSON.stringify(S,null,2))).then(()=>b.textContent='Tersalin',()=>b.textContent='Gagal menyalin');setTimeout(()=>b.textContent='Salin JSON',2000)}
+  else if(b.id==='reset'){if(b.textContent==='Reset'){b.textContent='Ketuk lagi untuk reset';setTimeout(()=>b.textContent='Reset',3000);return}b.textContent='Reset';snap();S=DB[cur]=seed(cur);sel=null;collapsed.clear();all();fit()}
+});
+$('#panel').addEventListener('change',e=>{
+  const n=by(sel),t=e.target;
+  if(t.id==='fParent'){move(n.id,t.value);return}
+  if(t.id==='fDep'&&t.value){snap();S.deps.push([n.id,t.value]);all()}
+  else if(t.dataset.k){const v=t.value.trim();if(t.dataset.k==='name'&&!v){t.value=n.name;return}snap();n[t.dataset.k]=v;save();draw();if(t.dataset.k==='name')$('#panel h2').textContent=v}
+});
+$('#panel').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='newName')$('#addNode').click()});
+$('#fc').onchange=e=>{fc=e.target.value;draw()};
+$('#fs').onchange=e=>{filter=e.target.value||null;draw()};
+$('#q').addEventListener('input',e=>{query=e.target.value.trim().toLowerCase();draw()});
+function zoom(f,cx,cy){const k=Math.min(2.5,Math.max(.15,cam.k*f)),r=k/cam.k;cam={k,x:cx-(cx-cam.x)*r,y:cy-(cy-cam.y)*r};camera()}
+const pts=new Map();let drag=null;
+svg.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);
+  const g=e.target.closest('.node');if(pts.size>1)mark(null);
+  drag=pts.size===1?{id:g&&g.dataset.id,sx:e.clientX,sy:e.clientY,moved:false,snapped:false}:null});
+svg.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;const now={x:e.clientX,y:e.clientY};
+  if(pts.size===2){const o=[...pts].find(([i])=>i!==e.pointerId)[1],b=svg.getBoundingClientRect();zoom(Math.hypot(now.x-o.x,now.y-o.y)/(Math.hypot(p.x-o.x,p.y-o.y)||1),(now.x+o.x)/2-b.left,(now.y+o.y)/2-b.top)}
+  else if(drag){if(Math.hypot(now.x-drag.sx,now.y-drag.sy)>6)drag.moved=true;
+    if(drag.moved){const dx=(now.x-p.x)/cam.k,dy=(now.y-p.y)/cam.k;
+      if(drag.id){if(!drag.snapped){snap();drag.snapped=true}const n=by(drag.id);n[mode]={x:pos[n.id].x+dx,y:pos[n.id].y+dy};draw();if(n.parent){drag.over=target(e,n.id);mark(drag.over)}}
+      else{cam.x+=now.x-p.x;cam.y+=now.y-p.y;camera()}}}
+  pts.set(e.pointerId,now)});
+const up=e=>{pts.delete(e.pointerId);if(drag&&e.type==='pointerup'){if(!drag.moved)select(drag.id||null);else if(drag.over){S=DB[cur]=JSON.parse(hist.pop());move(drag.id,drag.over)}else if(drag.id)save()}mark(null);drag=null};
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+svg.addEventListener('keydown',e=>{const g=e.target.closest('.node');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(g.dataset.id)}});
+svg.addEventListener('wheel',e=>{e.preventDefault();const b=svg.getBoundingClientRect();zoom(e.deltaY<0?1.1:.9,e.clientX-b.left,e.clientY-b.top)},{passive:false});
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(t.h);t.h=setTimeout(()=>t.hidden=true,4000)}
+function target(e,id){const own=new Set(subtree(id)),w={x:0,y:0},b=svg.getBoundingClientRect();w.x=(e.clientX-b.left-cam.x)/cam.k;w.y=(e.clientY-b.top-cam.y)/cam.k;
+  const hit=S.nodes.find(n=>pos[n.id]&&!own.has(n.id)&&n.id!==by(id).parent&&Math.abs(pos[n.id].x-w.x)<W(n)/2&&Math.abs(pos[n.id].y-w.y)<24);return hit?hit.id:null}
+function mark(id){view.querySelectorAll('.drop').forEach(g=>g.classList.remove('drop'));if(id)view.querySelector(`[data-id="${id}"]`)?.classList.add('drop')}
+function move(id,to){const n=by(id);if(!n.parent||!by(to)||subtree(id).includes(to))return;snap();n.parent=to;collapsed.delete(to);clearPos();sel=id;all();fit();toast(`${n.name} dipindah ke ${by(to).name}. Tekan Urungkan untuk membatalkan.`)}
+
+const COLS=['nama','induk','kekritisan','status','target','pic','catatan','dependensi'];
+const TEMPLATE=[COLS,['Keamanan Data','','High','Direncanakan','2027-03-31','IT Security','Surrounding baru',''],['Enkripsi','Keamanan Data','Critical','Berjalan','2027-01-29','IT Security','',''],['Audit Akses','Keamanan Data','Moderate','Berisiko','','Internal Audit','Log belum lengkap','Enkripsi']];
+const quote=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",;\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const toCSV=rows=>rows.map(r=>r.map(quote).join(',')).join('\r\n');
+function parseCSV(text){
+  text=text.replace(/^\uFEFF/,'');const first=text.split('\n')[0];
+  const sep=['\t',';',','].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
+  const rows=[];let row=[],v='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c!=='"')v+=c;else if(text[i+1]==='"'){v+='"';i++}else q=false}
+    else if(c==='"'&&v==='')q=true;else if(c===sep){row.push(v);v=''}
+    else if(c==='\n'){row.push(v);rows.push(row);row=[];v=''}else if(c!=='\r')v+=c}
+  row.push(v);rows.push(row);return rows.filter(r=>r.some(x=>x.trim()));
+}
+const STMAP={selesai:'done',done:'done',berjalan:'run','in progress':'run',berisiko:'risk',blocked:'risk',risk:'risk',direncanakan:'plan',plan:'plan'};
+/* Builds the resulting map on a copy; nothing changes until Terapkan. */
+function build(text,how){
+  const rows=parseCSV(text),warn=[];
+  if(!rows.length)return {error:''};
+  const head=rows[0].map(h=>h.trim().toLowerCase()),at=k=>head.indexOf(k);
+  if(at('nama')<0)return {error:'Baris pertama harus berisi judul kolom, minimal "nama".'};
+  if(rows.length>301)return {error:'Maksimal 300 baris per impor.'};
+  const M=JSON.parse(JSON.stringify(S)),top=M.nodes.find(n=>!n.parent);
+  if(how==='replace'){M.nodes=[top];M.deps=[]}
+  const key=s=>s.trim().toLowerCase(),find=s=>M.nodes.find(n=>key(n.name)===key(s));
+  let added=0,changed=new Set(),seen=new Set(),links=[];
+  const make=(name,parent)=>{const n={id:'N'+M.next++,name,parent,status:'plan',crit:'moderate',owner:'',note:''};M.nodes.push(n);added++;return n};
+  rows.slice(1).forEach((r,i)=>{
+    const get=k=>(at(k)<0?'':(r[at(k)]||'').trim()),name=get('nama').slice(0,60),line=i+2;
+    if(!name){warn.push(`Baris ${line}: nama kosong, dilewati.`);return}
+    if(seen.has(key(name)))warn.push(`Baris ${line}: "${name}" muncul dua kali, baris terakhir dipakai.`);seen.add(key(name));
+    let n=find(name);const existed=!!n;if(!n)n=make(name,top.id);
+    const pn=get('induk').slice(0,60);
+    if(n!==top&&(pn||!existed||at('induk')>=0)){
+      const p=pn?(find(pn)||make(pn,top.id)):top;
+      let x=p,loop=false;while(x){if(x===n){loop=true;break}x=M.nodes.find(m=>m.id===x.parent)}
+      if(loop)warn.push(`Baris ${line}: induk "${pn}" membuat lingkaran, induk diabaikan.`);
+      else if(n.parent!==p.id){n.parent=p.id;delete n.radial;delete n.tree;if(existed)changed.add(n.id)}
+    }
+    const cr=get('kekritisan');
+    if(cr){const k=RANK.find(k=>k===key(cr).replace(/[\s-]/g,''));if(!k)warn.push(`Baris ${line}: kekritisan "${cr}" tidak dikenal, tidak diubah.`);else if(k!==n.crit){n.crit=k;if(existed)changed.add(n.id)}}
+    const st=get('status');
+    if(st){const k=STMAP[key(st)];if(!k)warn.push(`Baris ${line}: status "${st}" tidak dikenal, tidak diubah.`);else if(k!==n.status){n.status=k;if(existed)changed.add(n.id)}}
+    const tg=get('target');
+    if(tg){if(!/^\d{4}-\d{2}-\d{2}$/.test(tg)||isNaN(Date.parse(tg)))warn.push(`Baris ${line}: target "${tg}" harus format YYYY-MM-DD, tidak diubah.`);else if(tg!==n.target){n.target=tg;n.baseline=n.baseline||tg;if(existed)changed.add(n.id)}}
+    [['pic','owner'],['catatan','note']].forEach(([c,f])=>{const v=get(c);if(v&&v!==n[f]){n[f]=v;if(existed)changed.add(n.id)}});
+    get('dependensi').split('|').map(d=>d.trim()).filter(Boolean).forEach(d=>links.push([n,d,line]));
+  });
+  links.forEach(([n,d,line])=>{const m=find(d);if(!m||m===n){warn.push(`Baris ${line}: dependensi "${d}" tidak ditemukan.`);return}
+    if(!M.deps.some(x=>x.includes(n.id)&&x.includes(m.id)))M.deps.push([n.id,m.id])});
+  M.nodes.forEach(n=>{delete n.radial;delete n.tree});
+  return {map:M,added,changed:changed.size,warn};
+}
+let staged=null;
+function preview(){
+  const r=build($('#csv').value,document.querySelector('[name=how]:checked').value),how=document.querySelector('[name=how]:checked').value;
+  staged=r.map&&(r.added||r.changed||how==='replace'||r.map.deps.length!==S.deps.length)?r:null;
+  $('#apply').disabled=!staged;
+  $('#preview').innerHTML=r.map?`<b>${r.added} node baru, ${r.changed} diperbarui.</b>${how==='replace'?` ${S.nodes.length-1} node lama akan dihapus.`:''}${r.warn.map(w=>`<div style="color:var(--risk)">${esc(w)}</div>`).join('')}`:esc(r.error);
+}
+let downloads=null;
+(window.claude?.use?window.claude.use('downloads'):Promise.resolve(null)).then(d=>downloads=d,()=>{});
+async function saveFile(name,rows){
+  const data='\uFEFF'+toCSV(rows);
+  if(downloads){try{await downloads.save({filename:name,data})}catch(e){toast('File tidak jadi diunduh.')}return}
+  try{await navigator.clipboard.writeText(data.slice(1));toast('Unduhan tidak tersedia di sini. CSV disalin ke clipboard.')}catch(e){$('#csv').value=data.slice(1);if(!$('#dlg').open)$('#dlg').showModal();toast('Salin teks CSV dari kotak ini.')}
+}
+const exportRows=()=>[COLS,...S.nodes.filter(n=>n.parent).map(n=>[n.name,by(n.parent).parent?by(n.parent).name:'',CR[n.crit][0],ST[n.status][0],n.target||'',n.owner,n.note,S.deps.filter(d=>d[0]===n.id).map(d=>by(d[1]).name).join('|')])];
+$('#imp').onclick=()=>{$('#csv').value='';$('#file').value='';$('#dh').textContent='Impor surrounding ke '+PROJECTS[cur].tab;preview();$('#dlg').showModal()};
+$('#close').onclick=()=>$('#dlg').close();
+$('#tplSave').onclick=()=>saveFile('template-surrounding.csv',TEMPLATE);
+$('#tplFill').onclick=()=>{$('#csv').value=toCSV(TEMPLATE);preview()};
+$('#csvOut').onclick=()=>saveFile(`surrounding-${cur}.csv`,exportRows());
+$('#csv').addEventListener('input',preview);
+document.querySelectorAll('[name=how]').forEach(r=>r.onchange=preview);
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  if(f.size>300000){$('#preview').textContent='File lebih dari 300 KB.';return}
+  const buf=await f.arrayBuffer();let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(x){t=new TextDecoder('windows-1252').decode(buf)}
+  $('#csv').value=t;preview()};
+$('#apply').onclick=()=>{if(!staged)return;snap();S=DB[cur]=staged.map;sel=null;fc='';filter=null;query='';$('#q').value='';collapsed.clear();$('#dlg').close();all();fit();toast(`Peta diperbarui: ${staged.added} baru, ${staged.changed} diubah.`)};
+
+function tabs(){$('#tabs').innerHTML=Object.entries(PROJECTS).map(([k,p])=>`<button data-p="${k}" ${k===cur?'class="pri" aria-current="page"':''}>${p.tab}</button>`).join('');svg.setAttribute('aria-label','Mind map '+PROJECTS[cur].tab)}
+tabs();draw();panel();fit();
+addEventListener('resize',fit);
+</script>
+<script>
+/* ===== v5: target & PIC, RAID, audit + approval, shared data, portfolio, impact, roadmap, report, budget ===== */
+const TYPES={R:'Risk',A:'Assumption',I:'Issue',D:'Dependency'},KEYS=Object.keys(PROJECTS),MK='eda-meta-v1';
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
+const isDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')&&!isNaN(Date.parse(v));
+const fmt=v=>isDate(v)?new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(v)):'Belum ada';
+const stamp=i=>new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(new Date(i))+' WIB';
+const late=n=>n.status!=='done'&&isDate(n.target)&&n.target<today();
+const gap=n=>n.status!=='done'&&['critical','high'].includes(n.crit)&&(!n.owner||!n.target);
+const items=k=>DB[k].nodes.filter(n=>n.parent);
+const node=(k,id)=>DB[k].nodes.find(n=>n.id===id);
+const SAMPLE_NAMES=new Set(KEYS.flatMap(k=>PROJECTS[k].groups.flatMap(([g,ks])=>[g,...ks.map(x=>x[0])])));
+const ROLES=['Data Owner','Data Engineering','Platform Team','BI Lead','Data Science','IT Security','PMO'];
+/* Fills fields once. Demo values only go to the built-in sample items. */
+function upgrade(k){
+  DB[k].nodes.forEach((n,i)=>{
+    if(!Array.isArray(n.raid))n.raid=[];
+    if(n.target===undefined){
+      const h=[...(k+n.name)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7),demo=n.parent&&SAMPLE_NAMES.has(n.name);
+      if(demo&&!n.owner&&h%6)n.owner=ROLES[h%ROLES.length];
+      n.target=demo&&h%5?new Date(Date.UTC(2026,9+h%9,1+h%27)).toISOString().slice(0,10):'';
+      n.baseline=n.target;
+      if(demo&&n.status==='risk')n.raid.push({id:'R'+n.id,type:'R',text:`${n.name} berpotensi terlambat`,mit:'',due:n.target,open:true});
+    }
+  });
+}
+const BUDGET={mdm:[4200,1100],ai:[6500,900],lake:[12000,5400],branch:[1800,700]};
+let META;try{META=JSON.parse(localStorage.getItem(MK))}catch(e){}
+META=META||{};
+const blank=k=>({log:[],proposals:[],budget:{plan:BUDGET[k][0],actual:BUDGET[k][1]}});
+KEYS.forEach(k=>{META[k]=META[k]||blank(k);upgrade(k)});
+const idOf=(k,name)=>DB[k].nodes.find(n=>n.name===name)?.id;
+let LINKS=META.links||[['lake','Gold Mart','ai','Feature Store'],['lake','Gold Mart','branch','Model Data'],['mdm','Golden Record','lake','Silver Clean'],['mdm','Branch Master','branch','Drilldown Cabang']].map(([a,x,b,y])=>({a,x:idOf(a,x),b,y:idOf(b,y)}));
+const clone=v=>JSON.parse(JSON.stringify(v));
+const last=Object.fromEntries(KEYS.map(k=>[k,clone(DB[k])]));
+
+/* ---------- shared storage ---------- */
+let db=null,userApi=null,me=null,canWrite=true,canApprove=true,sync='Tersimpan di browser ini saja',names={};
+const ready={},busy={},dirty={};
+const local=()=>{try{META.links=LINKS;localStorage.setItem(KEY,JSON.stringify(DB));localStorage.setItem(MK,JSON.stringify(META))}catch(e){}};
+async function push(k){
+  if(!db||!canWrite||!ready[k])return;
+  if(busy[k]){dirty[k]=true;return}
+  busy[k]=true;
+  try{do{dirty[k]=false;await db.doc('eda/'+k).set({json:JSON.stringify(k==='links'?{links:LINKS}:{map:DB[k],meta:META[k]})})}while(dirty[k]);sync='Data bersama tersimpan'}
+  catch(e){sync='Gagal menyimpan ke data bersama';toast('Perubahan belum tersimpan untuk tim: '+(e.code||'gagal'))}
+  busy[k]=false;syncLabel();
+}
+const syncLabel=()=>{const e=$('#sync');if(e)e.textContent=sync+(canWrite?'':' · hanya baca')};
+/* Shared data is untrusted: rebuild every field with the expected type. */
+const str=(v,n=200)=>String(v??'').slice(0,n),nid=v=>/^N\d+$/.test(v)?v:null;
+function clean(m){
+  const nodes=m.nodes.filter(n=>nid(n.id)).map(n=>({id:n.id,name:str(n.name,60),parent:nid(n.parent),status:ST[n.status]?n.status:'plan',crit:CR[n.crit]?n.crit:'moderate',owner:str(n.owner,60),note:str(n.note,500),target:isDate(n.target)?n.target:'',baseline:isDate(n.baseline)?n.baseline:'',
+    radial:n.radial&&{x:+n.radial.x||0,y:+n.radial.y||0},tree:n.tree&&{x:+n.tree.x||0,y:+n.tree.y||0},
+    raid:(n.raid||[]).map(r=>({id:str(r.id,30).replace(/[^\w]/g,''),type:TYPES[r.type]?r.type:'R',text:str(r.text),mit:str(r.mit),due:isDate(r.due)?r.due:'',open:!!r.open}))}));
+  if(nodes.filter(n=>!n.parent).length!==1)throw 0;
+  return {nodes,deps:m.deps.filter(d=>nid(d[0])&&nid(d[1])).map(d=>[d[0],d[1]]),next:+m.next||1000};
+}
+function receive(k,snap){
+  if(snap.metadata.hasPendingWrites||busy[k])return;
+  ready[k]=true;sync='Data bersama aktif';
+  if(snap.exists){try{const v=JSON.parse(snap.data().json);
+    if(k==='links')LINKS=v.links.filter(l=>PROJECTS[l.a]&&PROJECTS[l.b]);
+    else{DB[k]=clean(v.map);const m=v.meta;META[k]={log:(m.log||[]).slice(0,150),proposals:(m.proposals||[]).filter(p=>['owner','crit','target'].includes(p.field)),budget:{plan:+m.budget.plan||0,actual:+m.budget.actual||0}};last[k]=clone(DB[k]);
+      if(k===cur){S=DB[k];hist=[];if(!by(sel))sel=null}}
+  }catch(e){sync='Data bersama tidak terbaca'}}
+  local();syncLabel();
+  if(!document.activeElement?.matches('input,textarea,select')){draw();panel()}
+}
+(async()=>{
+  const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+  [db,userApi]=await Promise.all([use('db'),use('user')]);
+  if(userApi){me=await userApi.id();const w=await userApi.can('data.write');canWrite=w!==false;canApprove=(await userApi.canEdit())||(await userApi.isOwner())}
+  if(!db){syncLabel();return}
+  sync='Memuat data bersama…';syncLabel();
+  const t=setTimeout(()=>{sync='Data bersama belum terjangkau';syncLabel()},10000);
+  [...KEYS,'links'].forEach(k=>db.doc('eda/'+k).onSnapshot(s=>{clearTimeout(t);receive(k,s)},()=>{sync='Data bersama terputus';syncLabel()}));
+})();
+
+/* ---------- audit trail ---------- */
+const FL={name:'Nama',parent:'Surrounding',status:'Status',crit:'Kekritisan',owner:'PIC',target:'Target',note:'Catatan'};
+const show=(m,f,v)=>f==='status'?ST[v]?.[0]:f==='crit'?CR[v]?.[0]:f==='parent'?(m.nodes.find(n=>n.id===v)?.name||'-'):v||'(kosong)';
+function logIt(k,item,text,reason){META[k].log.unshift({at:new Date().toISOString(),by:me,item,text,reason:reason||''});META[k].log.length=Math.min(META[k].log.length,150)}
+function audit(k,reason){
+  const a=last[k],b=DB[k],old=new Map(a.nodes.map(n=>[n.id,n]));
+  b.nodes.forEach(n=>{const o=old.get(n.id);if(!o){logIt(k,n.name,'Item ditambahkan',reason);return}old.delete(n.id);
+    Object.keys(FL).forEach(f=>{if((o[f]||'')!==(n[f]||''))logIt(k,n.name,`${FL[f]}: ${show(a,f,o[f])} → ${show(b,f,n[f])}`,reason)});
+    if(JSON.stringify(o.raid||[])!==JSON.stringify(n.raid||[]))logIt(k,n.name,'RAID diperbarui',reason)});
+  old.forEach(o=>logIt(k,o.name,'Item dihapus',reason));
+  if(JSON.stringify(a.deps)!==JSON.stringify(b.deps))logIt(k,PROJECTS[k].tab,'Dependensi diperbarui',reason);
+  last[k]=clone(b);
+}
+save=()=>{upgrade(cur);S.nodes.forEach(n=>{if(n.target&&!n.baseline)n.baseline=n.target});audit(cur);local();push(cur)};
+
+/* ---------- approval for PIC, target, criticality ---------- */
+function propose(n,field,to,el){
+  if((n[field]||'')===to)return;
+  if(field!=='crit'&&!n[field]){snap();n[field]=to;all();return}
+  const reason=($('#why')?.value||'').trim();
+  if(!reason){el.value=n[field];toast('Isi dulu "Alasan perubahan", lalu ubah lagi.');$('#why').focus();return}
+  META[cur].proposals=META[cur].proposals.filter(p=>!(p.id===n.id&&p.field===field));
+  META[cur].proposals.push({pid:'P'+Date.now(),id:n.id,item:n.name,field,to,reason,by:me,at:new Date().toISOString()});
+  logIt(cur,n.name,`Usulan ${FL[field]}: ${show(S,field,n[field])} → ${show(S,field,to)}`,reason);
+  local();push(cur);draw();panel();toast('Usulan dikirim. Menunggu approval.');
+}
+function decide(pid,ok){
+  const M=META[cur],p=M.proposals.find(p=>p.pid===pid);if(!p)return;
+  if(!canApprove){toast('Hanya Owner atau Editor yang bisa approve.');return}
+  M.proposals=M.proposals.filter(x=>x!==p);const n=by(p.id);
+  if(ok&&n){n[p.field]=p.field==='crit'?(CR[p.to]?p.to:n.crit):p.to;logIt(cur,n.name,`Disetujui: ${FL[p.field]}`,p.reason);audit(cur,p.reason);hist=[]}
+  else logIt(cur,p.item,`Ditolak: ${FL[p.field]}`,p.reason);
+  local();push(cur);draw();panel();
+}
+$('#panel').addEventListener('change',e=>{
+  const t=e.target,n=by(sel);if(!n)return;
+  const f={fCrit:'crit',fOwner:'owner',fTarget:'target'}[t.id];
+  if(f){e.stopPropagation();propose(n,f,t.value.trim(),t)}
+  else if(t.id==='why'||t.closest('#raidForm'))e.stopPropagation();
+},true);
+
+/* ---------- impact analysis ---------- */
+let impact=null;
+function affected(k,id){
+  const seen=new Set([k+':'+id]),queue=[[k,id]];
+  while(queue.length){const [p,i]=queue.shift();
+    [...DB[p].deps.filter(d=>d[0]===i).map(d=>[p,d[1]]),...LINKS.filter(l=>l.a===p&&l.x===i).map(l=>[l.b,l.y])].forEach(([q,j])=>{if(node(q,j)&&!seen.has(q+':'+j)){seen.add(q+':'+j);queue.push([q,j])}})}
+  seen.delete(k+':'+id);return [...seen].map(s=>s.split(':'));
+}
+const baseMatch=match;
+match=n=>impact&&impact.k===cur?impact.set.has(n.id):baseMatch(n);
+
+/* ---------- detail panel ---------- */
+const basePanel=panel;
+panel=function(){
+  basePanel();const n=by(sel),P=$('#panel');if(!n||!n.parent)return;
+  const waiting=META[cur].proposals.filter(p=>p.id===n.id);
+  const box=document.createElement('div');
+  box.innerHTML=`${late(n)?'<p style="color:var(--c1);font-weight:700">Overdue</p>':''}${gap(n)?'<p style="color:var(--c2);font-weight:700">Lengkapi PIC dan target</p>':''}
+  <label for="fTarget">Target selesai${n.baseline&&n.baseline!==n.target?` (baseline ${fmt(n.baseline)})`:''}</label><input id="fTarget" type="date" value="${esc(n.target)}">
+  <label for="why">Alasan perubahan (wajib untuk mengganti PIC, target, kekritisan)</label><input id="why" maxlength="200">
+  ${waiting.map(p=>`<p class="tag" style="color:var(--c3)">Menunggu approval: ${FL[p.field]} → ${esc(show(S,p.field,p.to))}</p>`).join('')}
+  <div class="row" style="margin-top:8px"><button data-x="impact">Lihat dampak (${affected(cur,n.id).length})</button></div>
+  ${impact&&impact.k===cur&&impact.id===n.id?`<p class="mute">${impact.list.map(([p,i])=>esc(`${node(p,i).name} (${PROJECTS[p].tab})`)).join('<br>')||'Tidak ada item terdampak.'}</p><button data-x="clear">Hapus sorotan</button>`:''}
+  <details ${n.raid.some(r=>r.open)?'open':''}><summary>RAID (${n.raid.filter(r=>r.open).length} terbuka)</summary>
+  ${n.raid.map(r=>`<div style="border-top:1px solid var(--line);padding:6px 0"><b>${TYPES[r.type]}</b> ${r.open?'':'(ditutup)'}<br>${esc(r.text)}<div class="mute">Mitigasi: ${esc(r.mit||'belum ada')} · Batas: ${fmt(r.due)}</div><button data-x="toggle" data-r="${esc(r.id)}">${r.open?'Tutup':'Buka lagi'}</button></div>`).join('')||'<p class="mute">Belum ada.</p>'}
+  <div id="raidForm"><label for="rType">Jenis</label><select id="rType">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+  <label for="rText">Uraian</label><input id="rText" maxlength="200"><label for="rMit">Mitigasi</label><input id="rMit" maxlength="200"><label for="rDue">Batas waktu</label><input id="rDue" type="date">
+  <div class="row" style="margin-top:6px"><button data-x="addRaid">Tambah RAID</button></div></div></details>`;
+  P.querySelector('#fOwner').after(box);
+};
+
+/* ---------- views ---------- */
+const baseStats=stats,baseTable=table;
+stats=function(){
+  KEYS.forEach(upgrade);baseStats();
+  const n=items(cur).filter(n=>late(n)||gap(n)).length,w=META[cur].proposals.length;
+  $('#alerts').innerHTML=`<button data-x="gaps">${n} perlu tindakan (overdue / belum lengkap)</button><button data-v="history">${w} menunggu approval</button><span class="mute" id="sync"></span>`;syncLabel();
+};
+const rag=k=>{const it=items(k).filter(n=>n.status!=='done');return it.some(n=>n.crit==='critical'&&(n.status==='risk'||late(n)))?['Merah','--c1']:it.some(n=>n.status==='risk'||late(n))?['Amber','--c2']:['Hijau','--c5']};
+const pct=k=>{const it=items(k);return it.length?Math.round(it.filter(n=>n.status==='done').length/it.length*100):0};
+const ragTag=k=>{const [l,c]=rag(k);return `<span class="tag" style="color:var(${c})">${l}</span>`};
+const tbl=(head,rows,empty)=>rows.length?`<table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`:`<p class="mute">${empty}</p>`;
+const link=n=>`<button data-open="${n.id}">${esc(n.name)}</button>`;
+const topRisks=()=>KEYS.flatMap(k=>items(k).filter(n=>n.status!=='done'&&['critical','high'].includes(n.crit)&&(n.status==='risk'||late(n)||n.raid.some(r=>r.open&&(r.type==='R'||r.type==='I')))).map(n=>({k,n}))).sort((a,b)=>RANK.indexOf(a.n.crit)-RANK.indexOf(b.n.crit)||(late(b.n)-late(a.n))).slice(0,5);
+const asks=()=>KEYS.flatMap(k=>{const out=META[k].proposals.map(p=>`${PROJECTS[k].tab}: setujui perubahan ${FL[p.field]} pada ${p.item}`);
+  const g=items(k).filter(gap).length,m=items(k).flatMap(n=>n.raid.filter(r=>r.open&&!r.mit&&(r.type==='R'||r.type==='I'))).length;
+  if(g)out.push(`${PROJECTS[k].tab}: tetapkan PIC/target untuk ${g} item Critical/High`);if(m)out.push(`${PROJECTS[k].tab}: ${m} risk/issue belum punya mitigasi`);return out});
+const VIEW={
+  portfolio(){
+    const opts=KEYS.map(k=>`<optgroup label="${PROJECTS[k].tab}">${items(k).map(n=>`<option value="${k}:${n.id}">${esc(n.name)}</option>`).join('')}</optgroup>`).join('');
+    return `<h2>Portfolio</h2>${tbl(['Project','RAG','Selesai','Overdue','Critical terbuka'],KEYS.map(k=>[`<button data-p="${k}">${PROJECTS[k].tab}</button>`,ragTag(k),pct(k)+'%',items(k).filter(late).length,items(k).filter(n=>n.crit==='critical'&&n.status!=='done').length]),'')}
+    <p class="mute">Merah: ada item Critical berisiko atau overdue. Amber: ada item lain berisiko atau overdue. Hijau: tidak ada.</p>
+    <h2>Dependensi antar project</h2>${tbl(['Sumber','Memengaruhi',''],LINKS.map((l,i)=>[node(l.a,l.x),node(l.b,l.y),i]).filter(r=>r[0]&&r[1]).map(([x,y,i])=>[`${esc(x.name)}<div class="mute">${PROJECTS[LINKS[i].a].tab} · ${ST[x.status][0]}${late(x)?' · overdue':''}</div>`,`${esc(y.name)}<div class="mute">${PROJECTS[LINKS[i].b].tab}</div>`,`<button data-x="unlink" data-i="${i}">Lepas</button>`]),'Belum ada.')}
+    <div class="row" style="margin-top:8px"><select id="lFrom" aria-label="Sumber" style="max-width:100%">${opts}</select><span>→</span><select id="lTo" aria-label="Terdampak" style="max-width:100%">${opts}</select><button data-x="addLink">Hubungkan</button></div>`;
+  },
+  roadmap(){
+    const it=items(cur).filter(match),dated=it.filter(n=>n.target);
+    if(!dated.length)return '<h2>Roadmap</h2><p class="mute">Belum ada item dengan target tanggal.</p>';
+    const all=[today(),...dated.flatMap(n=>[n.target,n.baseline||n.target])].map(Date.parse),lo=Math.min(...all),hi=Math.max(...all),x=d=>((Date.parse(d)-lo)/((hi-lo)||1)*100).toFixed(1);
+    return `<h2>Roadmap</h2><p class="mute">◆ target · ◇ baseline · garis tegak = hari ini. Skala ${fmt(new Date(lo).toISOString().slice(0,10))} sampai ${fmt(new Date(hi).toISOString().slice(0,10))}.</p>
+    ${dated.sort((a,b)=>a.target.localeCompare(b.target)).map(n=>{const slip=n.baseline?Math.round((Date.parse(n.target)-Date.parse(n.baseline))/864e5):0;return `<div class="rm"><div>${link(n)}<div class="mute">${fmt(n.target)}${late(n)?' · <b style="color:var(--c1)">overdue</b>':''}${slip?` · geser ${slip>0?'+':''}${slip} hari`:''}</div></div>
+    <div class="track"><i class="now" style="left:${x(today())}%"></i>${slip?`<span style="left:${x(n.baseline)}%">◇</span>`:''}<span style="left:${x(n.target)}%;color:var(${CR[n.crit][1]})">${n.status==='done'?'✓':'◆'}</span></div></div>`}).join('')}
+    <p class="mute">${it.length-dated.length} item belum punya target.</p>`;
+  },
+  raid(){
+    const rows=items(cur).flatMap(n=>n.raid.filter(r=>r.open).map(r=>({n,r}))).sort((a,b)=>RANK.indexOf(a.n.crit)-RANK.indexOf(b.n.crit));
+    return `<h2>RAID log terbuka</h2>${tbl(['Item','Jenis','Uraian','Mitigasi','Batas'],rows.map(({n,r})=>[link(n)+'<br>'+tag(n.crit),TYPES[r.type],esc(r.text),esc(r.mit||'Belum ada'),fmt(r.due)]),'Tidak ada. Tambahkan dari detail item.')}`;
+  },
+  history(){
+    const M=META[cur];
+    return `<h2>Menunggu approval</h2>${tbl(['Usulan','Alasan','Keputusan'],M.proposals.map(p=>[`<b>${esc(p.item)}</b><br>${FL[p.field]}: ${esc(by(p.id)?show(S,p.field,by(p.id)[p.field]):'-')} → ${esc(show(S,p.field,p.to))}<div class="mute">${esc(who(p.by))} · ${stamp(p.at)}</div>`,esc(p.reason),canApprove?`<button data-x="ok" data-pid="${esc(p.pid)}">Setujui</button> <button data-x="no" data-pid="${esc(p.pid)}">Tolak</button>`:'Perlu Editor']),'Tidak ada.')}
+    <h2>Riwayat perubahan</h2>${tbl(['Waktu','Siapa','Item','Perubahan','Alasan'],M.log.map(l=>[stamp(l.at),esc(who(l.by)),esc(l.item),esc(l.text),esc(l.reason||'-')]),'Belum ada perubahan.')}`;
+  },
+  budget(){
+    const load={};KEYS.forEach(k=>items(k).filter(n=>n.status!=='done'&&n.owner).forEach(n=>{const l=load[n.owner]=load[n.owner]||{t:0,c:0};l.t++;if(n.crit==='critical')l.c++}));
+    return `<h2>Budget (Rp juta)</h2>${tbl(['Project','Rencana','Realisasi','Terpakai'],KEYS.map(k=>{const b=META[k].budget,u=b.plan?Math.round(b.actual/b.plan*100):0;return [PROJECTS[k].tab,...['plan','actual'].map(f=>`<input type="number" min="0" aria-label="${f} ${PROJECTS[k].tab}" data-b="${k}:${f}" value="${+b[f]}" style="width:90px">`),`<b ${u>100?'style="color:var(--c1)"':''}>${u}%</b>`]}),'')}
+    <h2>Kapasitas</h2><p class="mute">Item belum selesai per PIC di semua project. Di atas 8 ditandai beban tinggi.</p>${tbl(['PIC','Item terbuka','Critical',''],Object.entries(load).sort((a,b)=>b[1].t-a[1].t).map(([o,l])=>[esc(o),l.t,l.c,l.t>8?'<b style="color:var(--c1)">Beban tinggi</b>':'']),'Belum ada PIC.')}`;
+  },
+  report(){
+    const r=topRisks(),a=asks();
+    return `<div id="reportBody"><h2>Steering Committee · ${fmt(today())}</h2>${tbl(['Project','RAG','Selesai','Budget terpakai'],KEYS.map(k=>{const b=META[k].budget;return [PROJECTS[k].tab,ragTag(k),pct(k)+'%',(b.plan?Math.round(b.actual/b.plan*100):0)+'%']}),'')}
+    <h2>Top risk</h2>${tbl(['Item','Project','Kondisi','PIC'],r.map(({k,n})=>[esc(n.name)+' '+tag(n.crit),PROJECTS[k].tab,[n.status==='risk'?'Berisiko':'',late(n)?'Overdue':'',n.raid.filter(x=>x.open).map(x=>x.text)[0]||''].filter(Boolean).map(esc).join(' · '),esc(n.owner||'Belum ada')]),'Tidak ada.')}
+    <h2>Keputusan atau tindakan yang dibutuhkan</h2>${a.length?`<ol>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'<p class="mute">Tidak ada.</p>'}</div><button data-x="copyReport">Salin laporan</button>`;
+  }
+};
+table=function(){
+  baseTable();
+  if(VIEW[page]){$('#table').innerHTML=VIEW[page]();if(page==='history')resolveNames()}
+};
+const who=id=>!id?'Pengguna lokal':names[id]||(id===me?'Anda':'Anggota tim');
+async function resolveNames(){
+  if(!userApi)return;const ids=[...new Set([...META[cur].log,...META[cur].proposals].map(l=>l.by).filter(i=>i&&!(i in names)))];if(!ids.length)return;
+  const ps=await userApi.profiles(ids);ids.forEach(i=>names[i]=ps[i]?.name||'');if(page==='history')table();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset,n=by(sel);
+  if(d.p){impact=null;draw()}
+  if(!d.x)return;
+  if(d.x==='impact'){const list=affected(cur,n.id);impact={k:cur,id:n.id,list,set:new Set([n.id,...list.filter(l=>l[0]===cur).map(l=>l[1])])};page='map';draw();panel();fit()}
+  else if(d.x==='clear'){impact=null;draw();panel()}
+  else if(d.x==='addRaid'){const text=$('#rText').value.trim();if(!text){$('#rText').focus();return}snap();n.raid.push({id:'R'+Date.now(),type:$('#rType').value,text,mit:$('#rMit').value.trim(),due:$('#rDue').value,open:true});all()}
+  else if(d.x==='toggle'){snap();const r=n.raid.find(r=>r.id===d.r);r.open=!r.open;all()}
+  else if(d.x==='ok'||d.x==='no')decide(d.pid,d.x==='ok');
+  else if(d.x==='addLink'){const [a,x]=$('#lFrom').value.split(':'),[c,y]=$('#lTo').value.split(':');if(a===c){toast('Pilih dua project yang berbeda.');return}if(LINKS.some(l=>l.a===a&&l.x===x&&l.b===c&&l.y===y))return;LINKS.push({a,x,b:c,y});logIt(cur,node(a,x).name,'Dependensi antar project ditambahkan');local();push('links');push(cur);draw()}
+  else if(d.x==='unlink'){const [l]=LINKS.splice(+d.i,1);logIt(cur,node(l.a,l.x).name,'Dependensi antar project dilepas');local();push('links');push(cur);draw()}
+  else if(d.x==='gaps'){const list=items(cur).filter(x=>late(x)||gap(x));page='list';fc='';filter=null;draw();$('#table').innerHTML=`<h2>Perlu tindakan</h2>${tbl(['Item','Kekritisan','PIC','Target'],list.map(x=>[link(x),tag(x.crit),esc(x.owner||'Belum ada'),fmt(x.target)+(late(x)?' (overdue)':'')]),'Semua sudah lengkap.')}`}
+  else if(d.x==='copyReport'){Promise.resolve().then(()=>navigator.clipboard.writeText($('#reportBody').innerText)).then(()=>toast('Laporan disalin.'),()=>toast('Salin otomatis diblokir. Blok teks laporan lalu salin.'))}
+});
+$('#table').addEventListener('change',e=>{const v=e.target.dataset.b;if(!v)return;const [k,f]=v.split(':'),old=META[k].budget[f];META[k].budget[f]=Math.max(0,+e.target.value||0);logIt(k,'Budget',`${f==='plan'?'Rencana':'Realisasi'}: ${old} → ${META[k].budget[f]}`);local();push(k);table()});
+draw();panel();fit();
+</script>
+<script>
+/* theme switch: Sistem → Terang → Gelap */
+const THEMES={auto:'◐',light:'☀',dark:'☾'},TL={auto:'Sistem',light:'Terang',dark:'Gelap'};
+let theme='auto';try{theme=THEMES[localStorage.getItem('eda-theme')]?localStorage.getItem('eda-theme'):'auto'}catch(e){}
+function setTheme(t){theme=t;const r=document.documentElement,v=t==='auto'?window.__hostTheme:t;v?r.setAttribute('data-theme',v):r.removeAttribute('data-theme');
+  $('#theme').innerHTML=`${THEMES[t]}<span class="wide"> ${TL[t]}</span>`;$('#theme').setAttribute('aria-label','Tema: '+TL[t]+'. Ketuk untuk mengganti.')}
+$('#theme').onclick=()=>{const k=Object.keys(THEMES),t=k[(k.indexOf(theme)+1)%3];try{localStorage.setItem('eda-theme',t)}catch(e){}setTheme(t);toast('Tema: '+TL[t])};
+setTheme(theme);
+/* filters only where they apply */
+const innerStats=stats;
+stats=function(){innerStats();$('#filters').hidden=['portfolio','budget','history','report'].includes(page)};
+/* keep the selected item visible when the detail panel opens */
+const innerSelect=select;
+select=id=>{innerSelect(id);if(!id||page!=='map'||!pos[id])return;const b=svg.getBoundingClientRect(),x=cam.x+pos[id].x*cam.k,y=cam.y+pos[id].y*cam.k,mx=Math.min(90,b.width/4),my=64;
+  cam.x+=Math.max(0,mx-x)-Math.max(0,x-(b.width-mx));cam.y+=Math.max(0,my-y)-Math.max(0,y-(b.height-my));camera()};
+draw();fit();
+</script>
+<script>
+/* ===== export PDF/PNG, backup & restore, cross-project search, shortcuts ===== */
+const LIGHT={'--bg':'#f6f7f9','--card':'#ffffff','--ink':'#111827','--mute':'#566074','--line':'#c9cfda','--acc':'#0f3d6e','--on':'#ffffff','--c1':'#b42318','--c2':'#b54708','--c3':'#856404','--c4':'#667085','--c5':'#067647','--ok':'#067647','--run':'#175cd3','--risk':'#b54708','--plan':'#667085','--dep':'#8e2a9e'};
+const PW=842,PH=595,Z=3,FONT='system-ui,-apple-system,"Segoe UI",Arial,sans-serif';
+const sheet=()=>{const c=document.createElement('canvas');c.width=PW*Z;c.height=PH*Z;const x=c.getContext('2d');x.scale(Z,Z);x.fillStyle='#fff';x.fillRect(0,0,PW,PH);x.textBaseline='alphabetic';return {c,x}};
+const text=(x,s,l,t,size=10,color='#111827',bold=false)=>{x.font=`${bold?700:400} ${size}px ${FONT}`;x.fillStyle=color;x.fillText(s,l,t)};
+const header=(x,title)=>{text(x,title,32,38,17,'#0f3d6e',true);text(x,`Dibuat ${stamp(new Date().toISOString())} · Mockup, data contoh fiktif`,32,54,9,'#566074')};
+/* Renders one project's whole map in the light theme, then restores what was on screen. */
+async function mapSheet(k){
+  const keep={cur,S,sel,page,html:null,folded:new Set(collapsed)};
+  let inner,box;
+  try{cur=k;S=DB[k];sel=null;collapsed.clear();draw();inner=view.innerHTML;
+    const v=Object.values(pos);box=[Math.min(...v.map(p=>p.x))-125,Math.min(...v.map(p=>p.y))-45,Math.max(...v.map(p=>p.x))+125,Math.max(...v.map(p=>p.y))+45];}
+  finally{cur=keep.cur;S=keep.S;sel=keep.sel;page=keep.page;keep.folded.forEach(i=>collapsed.add(i));draw()}
+  const w=box[2]-box[0],h=box[3]-box[1],aw=PW-48,ah=PH-112,f=Math.min(aw/w,ah/h,1.4);
+  const svgText=`<svg xmlns="http://www.w3.org/2000/svg" width="${w*f*Z}" height="${h*f*Z}" viewBox="${box[0]} ${box[1]} ${w} ${h}" font-family='${FONT}' font-size="13">${inner.replace(/transform="translate\(0,0\) scale\(1\)"/,'')}</svg>`.replace(/var\((--[\w-]+)\)/g,(m,n)=>LIGHT[n]||'#111827').replace(/\.node rect/g,'');
+  const styled=svgText.replace(/<rect /g,'<rect fill="#ffffff" ');
+  /* inline style attributes win over the default fill added above */
+  const img=new Image();
+  await new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(new Error('render'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(styled.replace(/<rect fill="#ffffff" ([^>]*?) fill="/g,'<rect $1 fill="'))});
+  const {c,x}=sheet();header(x,PROJECTS[k].tab+' · Peta Surrounding');
+  x.drawImage(img,24+(aw-w*f)/2,66+(ah-h*f)/2,w*f,h*f);
+  text(x,'C Critical · H High · M Moderate · N Non Critical     ✓ selesai · ▶ berjalan · ! berisiko · ○ direncanakan     garis putus = dependensi',32,PH-22,9,'#566074');
+  return c;
+}
+function reportSheets(){
+  const pages=[];let p,y;
+  const add=()=>{p=sheet();pages.push(p.c);header(p.x,'Laporan Steering Committee');y=78};
+  const wrap=(s,w)=>{p.x.font=`400 10px ${FONT}`;const out=[''];String(s).split(/\s+/).forEach(word=>{while(p.x.measureText(word).width>w){const n=Math.max(1,Math.floor(word.length*w/p.x.measureText(word).width)-1);out.push(word.slice(0,n));word=word.slice(n)}
+    const t=(out.at(-1)+' '+word).trim();if(p.x.measureText(t).width>w)out.push(word);else out[out.length-1]=t});return out.filter(Boolean)};
+  const row=(cells,widths,bold)=>{const lines=cells.map((c,i)=>wrap(c,widths[i]-10)),h=Math.max(1,...lines.map(l=>l.length))*13+7;
+    if(y+h>PH-24)add();let l=32;if(bold){p.x.fillStyle='#f0f2f5';p.x.fillRect(32,y,PW-64,h)}
+    lines.forEach((ls,i)=>{ls.forEach((s,j)=>text(p.x,s,l+5,y+14+j*13,10,'#111827',bold));l+=widths[i]});
+    p.x.strokeStyle='#dfe3ea';p.x.beginPath();p.x.moveTo(32,y+h);p.x.lineTo(PW-32,y+h);p.x.stroke();y+=h};
+  const head=s=>{if(y>PH-90)add();y+=22;text(p.x,s,32,y,12,'#0f3d6e',true);y+=8};
+  add();head('Status portfolio');const w1=[260,90,90,100,110,128];
+  row(['Project','RAG','Selesai','Overdue','Critical terbuka','Budget terpakai'],w1,true);
+  KEYS.forEach(k=>{const b=META[k].budget;row([PROJECTS[k].tab,rag(k)[0],pct(k)+'%',items(k).filter(late).length,items(k).filter(n=>n.crit==='critical'&&n.status!=='done').length,(b.plan?Math.round(b.actual/b.plan*100):0)+'%'],w1)});
+  head('Top risk');const w2=[150,130,70,318,110];row(['Item','Project','Level','Kondisi','PIC'],w2,true);
+  topRisks().forEach(({k,n})=>row([n.name,PROJECTS[k].tab,CR[n.crit][0],[n.status==='risk'?'Berisiko':'',late(n)?'Overdue':'',...n.raid.filter(r=>r.open).map(r=>r.text)].filter(Boolean).join('; '),n.owner||'Belum ada'],w2));
+  head('Keputusan atau tindakan yang dibutuhkan');const a=asks();(a.length?a:['Tidak ada.']).forEach((s,i)=>row([`${i+1}. ${s}`],[778]));
+  return pages;
+}
+/* Minimal PDF writer: one JPEG per A4 landscape page. */
+async function toPDF(canvases){
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const put=d=>{const b=typeof d==='string'?enc.encode(d):d;parts.push(b);len+=b.length};
+  const obj=(n,body,stream)=>{offs[n]=len;put(`${n} 0 obj\n${body}\n`);if(stream){put('stream\n');put(stream);put('\nendstream\n')}put('endobj\n')};
+  put('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,`<< /Type /Pages /Count ${canvases.length} /Kids [${canvases.map((_,i)=>`${3+i*3} 0 R`).join(' ')}] >>`);
+  for(let i=0;i<canvases.length;i++){
+    const c=canvases[i],blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92)),jpg=new Uint8Array(await blob.arrayBuffer()),n=3+i*3,draw_=`q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
+    obj(n,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${n+2} 0 R >> >> /Contents ${n+1} 0 R >>`);
+    obj(n+1,`<< /Length ${draw_.length} >>`,draw_);
+    obj(n+2,`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`,jpg);
+  }
+  const start=len,count=3+canvases.length*3;
+  put(`xref\n0 ${count}\n0000000000 65535 f \n`);for(let i=1;i<count;i++)put(String(offs[i]).padStart(10,'0')+' 00000 n \n');
+  put(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+async function offer(filename,data){
+  if(!downloads){toast('Unduhan tidak tersedia di tampilan ini. Buka artefak di claude.ai.');return}
+  try{await downloads.save({filename,data});toast('File tersimpan.')}catch(e){toast(e.code==='declined'?'Unduhan dibatalkan.':'Gagal mengunduh ('+(e.code||'error')+').')}
+}
+let exporting=false;
+async function runExport(kind){
+  if(exporting)return;exporting=true;toast('Menyiapkan file…');
+  const day=today(),slug=PROJECTS[cur].tab.replace(/[^A-Za-z0-9]+/g,'-');
+  try{
+    if(kind==='pdf')await offer(`Peta-${slug}-${day}.pdf`,await toPDF([await mapSheet(cur)]));
+    else if(kind==='pdfall'){const all=[];for(const k of KEYS)all.push(await mapSheet(k));await offer(`Peta-Semua-Project-${day}.pdf`,await toPDF(all))}
+    else if(kind==='png'){const c=await mapSheet(cur);await offer(`Peta-${slug}-${day}.png`,await new Promise(r=>c.toBlob(r,'image/png')))}
+    else if(kind==='report')await offer(`Laporan-SteerCo-${day}.pdf`,await toPDF(reportSheets()));
+    else if(kind==='backup')await offer(`Cadangan-EDA-${day}.json`,JSON.stringify({app:'eda-map',version:1,DB,META,links:LINKS},null,1));
+  }catch(e){toast('Ekspor gagal. Coba lagi.')}
+  exporting=false;
+}
+/* restore */
+const picker=Object.assign(document.createElement('input'),{type:'file',accept:'.json',hidden:true,id:'restoreFile'});document.body.append(picker);
+let incoming=null;
+picker.onchange=async()=>{const f=picker.files[0];picker.value='';if(!f)return;
+  try{if(f.size>2e6)throw 0;const v=JSON.parse(await f.text());if(v.app!=='eda-map')throw 0;
+    incoming={maps:Object.fromEntries(KEYS.map(k=>[k,clean(v.DB[k])])),meta:Object.fromEntries(KEYS.map(k=>{const m=v.META[k];return [k,{log:(m.log||[]).slice(0,150),proposals:(m.proposals||[]).filter(p=>['owner','crit','target'].includes(p.field)),budget:{plan:+m.budget.plan||0,actual:+m.budget.actual||0}}]})),links:(v.links||[]).filter(l=>PROJECTS[l.a]&&PROJECTS[l.b])};
+  }catch(e){incoming=null;toast('File ini bukan cadangan yang valid.');return}
+  confirmDlg.showModal()};
+const confirmDlg=document.createElement('dialog');
+confirmDlg.innerHTML='<h2>Pulihkan cadangan?</h2><p>Isi keempat project akan diganti dengan isi file, termasuk data bersama tim.</p><div class="row" style="justify-content:flex-end"><button id="rNo">Batal</button><button id="rYes" class="pri">Ganti semua</button></div>';
+document.body.append(confirmDlg);
+confirmDlg.querySelector('#rNo').onclick=()=>confirmDlg.close();
+confirmDlg.querySelector('#rYes').onclick=()=>{
+  if(!canWrite){toast('Anda hanya punya akses baca.');confirmDlg.close();return}
+  KEYS.forEach(k=>{DB[k]=incoming.maps[k];META[k]=incoming.meta[k];upgrade(k);logIt(k,PROJECTS[k].tab,'Dipulihkan dari file cadangan');last[k]=clone(DB[k])});
+  LINKS=incoming.links;S=DB[cur];sel=null;hist=[];impact=null;local();[...KEYS,'links'].forEach(push);confirmDlg.close();draw();panel();fit();toast('Cadangan dipulihkan.')};
+
+/* menu entries */
+const menu=$('#more div');
+menu.insertAdjacentHTML('afterbegin','<span class="mute">Ekspor</span><button data-e="pdf">PDF peta ini</button><button data-e="pdfall">PDF semua peta</button><button data-e="png">PNG peta ini</button><button data-e="report">PDF laporan SteerCo</button><span class="mute">Cadangan</span><button data-e="backup">Unduh cadangan</button><button data-e="restore">Pulihkan cadangan</button><span class="mute">Lainnya</span>');
+$('#zoom').insertAdjacentHTML('beforeend','<button data-e="pdf">PDF</button>');
+const innerTable=table;
+table=function(){innerTable();if(page==='report')$('#table').insertAdjacentHTML('beforeend',' <button data-e="report">Unduh PDF</button>')};
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-e]');if(!b)return;b.dataset.e==='restore'?picker.click():runExport(b.dataset.e)});
+
+/* search across all projects */
+$('#undo').insertAdjacentHTML('afterend','<span id="hits" class="scroll"></span>');
+function hits(){
+  const q=$('#q').value.trim().toLowerCase();
+  const found=q.length<2?[]:KEYS.filter(k=>k!==cur).flatMap(k=>items(k).filter(n=>n.name.toLowerCase().includes(q)).map(n=>({k,n}))).slice(0,6);
+  $('#hits').innerHTML=found.length?'<span class="mute">Di project lain:</span>'+found.map(({k,n})=>`<button data-j="${k}:${n.id}">${esc(n.name)} · ${PROJECTS[k].tab}</button>`).join(''):'';
+}
+$('#q').addEventListener('input',hits);
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-j]');if(!b)return;const [k,id]=b.dataset.j.split(':');
+  cur=k;S=DB[k];hist=[];collapsed.clear();impact=null;filter=null;fc='';query='';$('#q').value='';page='map';tabs();hits();draw();fit();select(id)});
+document.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]'))return;
+  const typing=e.target.matches('input,textarea,select');
+  if(e.key==='Escape'){$('#more').open=false;if(sel&&!typing)select(null)}
+  else if(!typing&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('#undo').click()}
+  else if(!typing&&e.key==='/'&&!$('#filters').hidden){e.preventDefault();$('#q').focus()}
+});
+draw();fit();
+</script>
+</body>
+</html>

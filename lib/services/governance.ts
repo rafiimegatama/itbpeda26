@@ -27,6 +27,22 @@ export class ReferentialIntegrityError extends Error {
   }
 }
 
+/** Raised when a change needs a mandatory reason that was not supplied. */
+export class ReasonRequiredError extends Error {
+  constructor(public field: string) {
+    super(`A reason is required to change ${field}.`);
+    this.name = "ReasonRequiredError";
+  }
+}
+
+/** Raised when the record changed since it was loaded (optimistic lock). */
+export class EditConflictError extends Error {
+  constructor() {
+    super("This record changed since you loaded it. Reload and try again.");
+    this.name = "EditConflictError";
+  }
+}
+
 /**
  * Guard a delete. HIGH risk (approved baseline OR referenced by other records)
  * requires `confirmed === true`. MEDIUM/LOW deletes proceed.

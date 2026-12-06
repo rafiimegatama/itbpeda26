@@ -1,0 +1,4 @@
+﻿nama,induk,kekritisan,status,target,pic,catatan,dependensi
+Keamanan Data,,High,Direncanakan,2027-03-31,IT Security,Surrounding baru,
+Enkripsi,Keamanan Data,Critical,Berjalan,2027-01-29,IT Security,,
+Audit Akses,Keamanan Data,Moderate,Berisiko,,Internal Audit,Log belum lengkap,Enkripsi
