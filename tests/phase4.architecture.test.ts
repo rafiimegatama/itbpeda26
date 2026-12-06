@@ -216,6 +216,27 @@ describe("integration: governance + audit", () => {
     await expect(svc.addRelationship(actorId, { sourceNodeId: a.id, targetNodeId: b.id })).rejects.toThrow(/already exists/);
   });
 
+  it("updateRelationship sets state, relabels, and blocks a duplicate type", async () => {
+    const a = await svc.createNode(actorId, { projectId: mdmId, label: "URa" });
+    const b = await svc.createNode(actorId, { projectId: mdmId, label: "URb" });
+    created.nodes.push(a.id, b.id);
+    const rel = await svc.addRelationship(actorId, { sourceNodeId: a.id, targetNodeId: b.id, type: "DEPENDENCY" });
+    expect((await svc.updateRelationship(actorId, rel.id, { state: "BLOCKED" })).state).toBe("BLOCKED");
+    expect((await svc.updateRelationship(actorId, rel.id, { label: "feeds" })).label).toBe("feeds");
+    // an ASSOCIATION of the same pair already-coexists ⇒ retyping dep→assoc must conflict
+    await svc.addRelationship(actorId, { sourceNodeId: a.id, targetNodeId: b.id, type: "ASSOCIATION" });
+    await expect(svc.updateRelationship(actorId, rel.id, { type: "ASSOCIATION" })).rejects.toThrow(/already exists/);
+  });
+
+  it("getProjectKpis reflects the seeded AIPL surrounding", async () => {
+    const k = await svc.getProjectKpis("AIPL");
+    expect(k.total).toBe(22);
+    expect(k.criticalOpen).toBe(4);
+    expect(k.atRisk).toBe(2);
+    expect(k.pctComplete).toBe(9);
+    expect(k.needsAction).toBe(7);
+  });
+
   it("reparent cannot create a cycle", async () => {
     const p = await svc.createNode(actorId, { projectId: mdmId, label: "RpP" });
     const c = await svc.createNode(actorId, { projectId: mdmId, label: "RpC", parentId: p.id });

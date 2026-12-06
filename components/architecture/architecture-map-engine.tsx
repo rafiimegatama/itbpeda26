@@ -1,13 +1,13 @@
 "use client";
 
 import "@xyflow/react/dist/style.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toPng } from "html-to-image";
 import { PDFDocument } from "pdf-lib";
 import {
   ReactFlow, ReactFlowProvider, Background, Controls, MiniMap,
-  useNodesState, useReactFlow, type Node, type Edge, type NodeMouseHandler,
+  useNodesState, useReactFlow, type Node, type Edge, type NodeMouseHandler, type Connection, type EdgeMouseHandler,
 } from "@xyflow/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/workspace/fields";
@@ -19,9 +19,21 @@ import { ImportDialog } from "@/components/architecture/import-dialog";
 import { exportCsvAction } from "@/app/actions/architecture";
 import { computeLayout, visibleIds, hiddenCount, ROOT_ID, type LayoutNode } from "@/components/architecture/layout";
 import { needsAction, subtreeIds, jakartaToday, impactDownstream } from "@/lib/domain/architecture";
-import { createNodeAction, reparentNodeAction, moveNodeAction } from "@/app/actions/architecture";
+import {
+  createNodeAction, reparentNodeAction, moveNodeAction, deleteNodeAction, updateNodeAction,
+  addRelationshipAction, updateRelationshipAction, removeRelationshipAction,
+} from "@/app/actions/architecture";
+import { CRITICALITY, NODE_STATUS, CRIT_LABEL, STATUS_LABEL } from "@/lib/domain/architecture";
 
 const nodeTypes = { arch: MapNode };
+
+function MenuBtn({ children, onClick, danger }: { children: ReactNode; onClick: () => void; danger?: boolean }) {
+  return (
+    <button onClick={onClick} className={`block w-full rounded px-2 py-1 text-left hover:bg-[var(--background)] ${danger ? "text-danger" : "text-cloud-white"}`}>
+      {children}
+    </button>
+  );
+}
 
 export type MapFilter = { criticality: string; status: string }; // status "" | enum | "__OPEN__"
 type GlobalNode = { id: string; label: string; projectCode: string };
@@ -66,6 +78,10 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [showDeps, setShowDeps] = useState(true);
+  const [connectKind, setConnectKind] = useState<"dep" | "assoc" | "hier" | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  const [menuArm, setMenuArm] = useState(false);
+  const [selEdge, setSelEdge] = useState<string | null>(null);
   const [rootName, setRootName] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [undoOp, setUndoOp] = useState<UndoOp | null>(null);
@@ -172,7 +188,8 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
     const vis = visibleIds(layoutNodes, collapsed);
     const out: MapNodeType[] = [];
     const rootPos = pos.get(ROOT_ID) ?? { x: 0, y: 0 };
-    out.push({ id: ROOT_ID, type: "arch", position: rootPos, data: { label: scope.project.name, criticality: null, status: null, confidence: "CONFIRMED", isRoot: true }, draggable: false, selectable: false });
+    const showHandles = connectKind != null;
+    out.push({ id: ROOT_ID, type: "arch", position: rootPos, data: { label: scope.project.name, criticality: null, status: null, confidence: "CONFIRMED", isRoot: true, showHandles }, draggable: false, selectable: false });
     for (const n of scope.nodes) {
       if (!vis.has(n.id)) continue;
       const p = pos.get(n.id) ?? { x: 0, y: 0 };
@@ -185,18 +202,18 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
         data: {
           label: n.label, criticality: n.criticality, status: n.status, confidence: n.dataConfidence,
           ownerName: n.ownerName, needsAction: needsAction(n as never, today),
-          hasChildren, collapsed: collapsed.has(n.id), hiddenCount: hc, dimmed, focusDimmed, onToggle: toggleCollapse,
+          hasChildren, collapsed: collapsed.has(n.id), hiddenCount: hc, dimmed, focusDimmed, showHandles, onToggle: toggleCollapse,
         },
         selected: n.id === selectedId,
       });
     }
     return out;
-  }, [layoutNodes, mode, collapsed, scope.nodes, scope.project.name, selectedId, today, toggleCollapse, filter, impact, focusSet, struct]);
+  }, [layoutNodes, mode, collapsed, scope.nodes, scope.project.name, selectedId, today, toggleCollapse, filter, impact, focusSet, struct, connectKind]);
 
   const [rfNodes, setRfNodes, onNodesChange] = useNodesState<MapNodeType>(buildNodes());
 
   // Re-sync when data / layout / collapse / highlight change.
-  const syncKey = JSON.stringify(layoutNodes) + mode + [...collapsed].sort().join() + selectedId + JSON.stringify(filter) + (impact?.nodeId ?? "") + (hoverId ?? "");
+  const syncKey = JSON.stringify(layoutNodes) + mode + [...collapsed].sort().join() + selectedId + JSON.stringify(filter) + (impact?.nodeId ?? "") + (hoverId ?? "") + (connectKind ?? "");
   useEffect(() => { setRfNodes(buildNodes()); }, [syncKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const edges: Edge[] = useMemo(() => {
@@ -211,7 +228,8 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
       for (const r of scope.relationships) {
         if (vis.has(r.sourceNodeId) && vis.has(r.targetNodeId)) {
           const active = hoverId === r.sourceNodeId || hoverId === r.targetNodeId || selectedId === r.sourceNodeId || selectedId === r.targetNodeId;
-          e.push({ id: `d-${r.id}`, source: r.sourceNodeId, target: r.targetNodeId, type: "arch", data: { kind: "dep", active }, label: r.label ?? undefined });
+          const kind = r.state === "BLOCKED" || r.state === "BROKEN" ? "blocked" : r.type === "ASSOCIATION" ? "assoc" : "dep";
+          e.push({ id: `d-${r.id}`, source: r.sourceNodeId, target: r.targetNodeId, type: "arch", data: { kind, active }, label: r.label ?? undefined });
         }
       }
     }
@@ -221,6 +239,45 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
   const run = (call: (c: boolean) => ReturnType<typeof moveNodeAction>, after?: () => void) => {
     runAction(call, () => { router.refresh(); after?.(); }).then((err) => { if (err) setToast(err); });
   };
+
+  /** Fire a server action that returns an ActionResult; refresh on success, toast on error. */
+  const fire = (p: Promise<{ ok: boolean; error?: string }>, after?: () => void) => {
+    p.then((res) => { if (!res.ok) setToast(res.error ?? "Action failed."); else { router.refresh(); after?.(); } });
+  };
+
+  const addNodeUnder = (parentId: string | null) => {
+    createNodeAction({ projectId: scope.project.id, parentId, label: "New item" }).then((res) => {
+      setMenu(null);
+      if (!res.ok) { setToast(res.error); return; }
+      router.refresh();
+      setSelectedId(res.data!.id);
+    });
+  };
+
+  const onConnect = useCallback((c: Connection) => {
+    if (!connectKind || !c.source || !c.target || c.source === c.target) return;
+    if (connectKind === "hier") {
+      if (c.target === ROOT_ID) { setToast("Pick a child item as the target when linking hierarchy."); return; }
+      const child = scope.nodes.find((n) => n.id === c.target);
+      if (!child) return;
+      fire(reparentNodeAction(c.target, c.source === ROOT_ID ? null : c.source, { expectedUpdatedAt: child.updatedAt }));
+    } else {
+      if (c.source === ROOT_ID || c.target === ROOT_ID) { setToast("A dependency links two items, not the root."); return; }
+      fire(addRelationshipAction({ sourceNodeId: c.source, targetNodeId: c.target, type: connectKind === "assoc" ? "ASSOCIATION" : "DEPENDENCY" }));
+    }
+  }, [connectKind, scope.nodes]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onEdgeClick: EdgeMouseHandler = (_e, edge) => { if (edge.id.startsWith("d-")) { setSelEdge(edge.id.slice(2)); setMenu(null); setSelectedId(null); } };
+
+  const onNodeContext = useCallback((e: ReactMouseEvent, node: Node) => {
+    e.preventDefault();
+    if (node.id === ROOT_ID) return;
+    setMenuArm(false);
+    setMenu({ x: e.clientX, y: e.clientY, id: node.id });
+  }, []);
+
+  const expandAll = () => setCollapsed(new Set());
+  const collapseAll = () => setCollapsed(new Set(scope.nodes.filter((n) => (struct.childrenOf.get(n.id) ?? 0) > 0).map((n) => n.id)));
 
   const onNodeClick: NodeMouseHandler = (_e, node) => { if (node.id !== ROOT_ID) setSelectedId(node.id); };
   const onNodeEnter: NodeMouseHandler = (_e, node) => { if (node.id !== ROOT_ID) setHoverId(node.id); };
@@ -270,6 +327,12 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
   };
 
   const selected = selectedId ? scope.nodes.find((n) => n.id === selectedId) ?? null : null;
+  const menuNode = menu ? scope.nodes.find((n) => n.id === menu.id) ?? null : null;
+  const edgeRel = selEdge ? scope.relationships.find((r) => r.id === selEdge) ?? null : null;
+  const nameOf = (id: string) => scope.nodes.find((n) => n.id === id)?.label ?? "(other project)";
+
+  const quickCrit = (c: string) => { if (!menuNode) return; fire(updateNodeAction(menuNode.id, { criticality: c }, { reason: "map quick edit", expectedUpdatedAt: menuNode.updatedAt }), () => setMenu(null)); };
+  const quickStatus = (s: string) => { if (!menuNode) return; fire(updateNodeAction(menuNode.id, { status: s }, { expectedUpdatedAt: menuNode.updatedAt }), () => setMenu(null)); };
 
   return (
     <div className="flex flex-col">
@@ -281,6 +344,24 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
         </div>
         <Button variant="outline" size="sm" onClick={() => fitView({ duration: 300 })} title="Fit to screen (F)">Fit</Button>
         <Button variant="outline" size="sm" onClick={doUndo} disabled={!undoOp}>Undo</Button>
+        <Button variant="outline" size="sm" onClick={expandAll} title="Expand every branch">Expand all</Button>
+        <Button variant="outline" size="sm" onClick={collapseAll} title="Collapse every branch">Collapse all</Button>
+
+        {/* Connect mode: pick the kind of link, then drag between node handles. */}
+        <div className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-1.5 py-0.5">
+          <span className="text-[11px] text-muted">Draw</span>
+          {([["off", "Off"], ["hier", "Hierarchy"], ["dep", "Dependency"], ["assoc", "Association"]] as const).map(([k, lbl]) => {
+            const val = k === "off" ? null : (k as "hier" | "dep" | "assoc");
+            const on = connectKind === val;
+            return (
+              <button key={k} onClick={() => setConnectKind(val)}
+                className={`rounded px-1.5 py-0.5 text-[11px] ${on ? "bg-[var(--accent)] text-[var(--surface)]" : "text-muted hover:text-cloud-white"}`}>
+                {lbl}
+              </button>
+            );
+          })}
+        </div>
+
         <label className="flex items-center gap-1 text-xs text-muted">
           <input type="checkbox" checked={showDeps} onChange={(e) => setShowDeps(e.target.checked)} /> Dependencies
         </label>
@@ -333,7 +414,11 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
               onNodeMouseEnter={onNodeEnter}
               onNodeMouseLeave={onNodeLeave}
               onNodeDragStop={onNodeDragStop}
-              onPaneClick={() => { setSelectedId(null); setHoverId(null); }}
+              onNodeContextMenu={onNodeContext}
+              onEdgeClick={onEdgeClick}
+              onConnect={onConnect}
+              nodesConnectable={connectKind != null}
+              onPaneClick={() => { setSelectedId(null); setHoverId(null); setMenu(null); setSelEdge(null); }}
               fitView
               minZoom={0.08}
               maxZoom={2.5}
@@ -346,9 +431,68 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
             </ReactFlow>
           </div>
 
+          {connectKind && (
+            <div className="pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--surface)]">
+              Drawing {connectKind === "hier" ? "hierarchy" : connectKind === "assoc" ? "association" : "dependency"} — drag from one node to another. Click “Draw → Off” to finish.
+            </div>
+          )}
+
           {toast && (
             <div className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-[var(--foreground)] px-3 py-2 text-xs text-[var(--background)]">
               {toast} <button onClick={() => setToast(null)} className="ml-2 underline">dismiss</button>
+            </div>
+          )}
+
+          {/* Edge editor — retype / state / delete a dependency or association link. */}
+          {edgeRel && (
+            <div className="absolute right-3 top-3 z-20 w-60 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 text-xs shadow-xl">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="font-medium text-cloud-white">Link</span>
+                <button onClick={() => setSelEdge(null)} aria-label="Close" className="text-muted hover:text-cloud-white">✕</button>
+              </div>
+              <p className="mb-2 text-muted">{nameOf(edgeRel.sourceNodeId)} → {nameOf(edgeRel.targetNodeId)}</p>
+              <p className="mb-1 text-muted">Type</p>
+              <div className="mb-2 flex gap-1">
+                {(["DEPENDENCY", "ASSOCIATION"] as const).map((t) => (
+                  <button key={t} onClick={() => fire(updateRelationshipAction(edgeRel.id, { type: t }))}
+                    className={`flex-1 rounded border px-1.5 py-1 ${edgeRel.type === t ? "border-[var(--accent)] text-[var(--accent)]" : "border-[var(--border)] text-muted hover:text-cloud-white"}`}>
+                    {t === "DEPENDENCY" ? "Dependency" : "Association"}
+                  </button>
+                ))}
+              </div>
+              <p className="mb-1 text-muted">State</p>
+              <div className="mb-3 flex gap-1">
+                {(["OK", "BLOCKED", "BROKEN"] as const).map((s) => (
+                  <button key={s} onClick={() => fire(updateRelationshipAction(edgeRel.id, { state: s }))}
+                    className={`flex-1 rounded border px-1.5 py-1 capitalize ${edgeRel.state === s ? "border-[var(--accent)] text-[var(--accent)]" : "border-[var(--border)] text-muted hover:text-cloud-white"}`}>
+                    {s.toLowerCase()}
+                  </button>
+                ))}
+              </div>
+              <button onClick={() => fire(removeRelationshipAction(edgeRel.id), () => setSelEdge(null))} className="text-danger hover:underline">Delete link</button>
+            </div>
+          )}
+
+          {/* Node context menu (right-click). */}
+          {menu && menuNode && (
+            <div className="fixed z-30 w-52 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 text-xs shadow-2xl" style={{ left: menu.x, top: menu.y }} onMouseLeave={() => setMenu(null)}>
+              <p className="truncate px-2 py-1 font-medium text-cloud-white">{menuNode.label}</p>
+              <MenuBtn onClick={() => addNodeUnder(menuNode.id)}>Add child</MenuBtn>
+              <MenuBtn onClick={() => addNodeUnder(menuNode.parentId)}>Add sibling</MenuBtn>
+              {(struct.childrenOf.get(menuNode.id) ?? 0) > 0 && (
+                <MenuBtn onClick={() => { toggleCollapse(menuNode.id); setMenu(null); }}>{collapsed.has(menuNode.id) ? "Expand branch" : "Collapse branch"}</MenuBtn>
+              )}
+              <MenuBtn onClick={() => { setConnectKind("dep"); setMenu(null); setToast("Drag from this node to the target to link."); }}>Link dependency…</MenuBtn>
+              <MenuBtn onClick={() => fire(moveNodeAction(menuNode.id, { positionX: menuNode.positionX, positionY: menuNode.positionY, isPinned: !menuNode.isPinned }), () => setMenu(null))}>{menuNode.isPinned ? "Unpin position" : "Pin position"}</MenuBtn>
+              <div className="my-1 border-t border-[var(--border)]" />
+              <div className="flex items-center gap-1 px-2 py-0.5"><span className="text-muted">Crit</span>{CRITICALITY.map((c) => <button key={c} title={CRIT_LABEL[c]} onClick={() => quickCrit(c)} className="h-5 w-5 rounded text-[10px] font-bold text-[var(--surface)]" style={{ background: `var(--crit-${c === "CRITICAL" ? "c" : c === "HIGH" ? "h" : c === "MODERATE" ? "m" : "n"})` }}>{c[0]}</button>)}</div>
+              <div className="flex items-center gap-1 px-2 py-0.5"><span className="text-muted">Status</span>{NODE_STATUS.map((s) => <button key={s} title={STATUS_LABEL[s]} onClick={() => quickStatus(s)} className="rounded border border-[var(--border)] px-1 text-muted hover:text-cloud-white">{s === "DONE" ? "✓" : s === "IN_PROGRESS" ? "▶" : s === "AT_RISK" ? "!" : "○"}</button>)}</div>
+              <div className="my-1 border-t border-[var(--border)]" />
+              {menuArm ? (
+                <MenuBtn danger onClick={() => fire(deleteNodeAction(menuNode.id, true), () => { setMenu(null); setSelectedId(null); })}>Confirm delete (+ subtree)</MenuBtn>
+              ) : (
+                <MenuBtn danger onClick={() => setMenuArm(true)}>Delete…</MenuBtn>
+              )}
             </div>
           )}
         </div>

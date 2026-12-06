@@ -49,6 +49,7 @@ model Project {
   actionItems     ActionItem[]
   assignments     ProjectAssignment[]
   archNodes       ArchitectureNode[]
+  budget          ProjectBudget?
 }
 
 model Initiative {
@@ -194,6 +195,7 @@ model Stakeholder {
   decisions        Decision[]   @relation("DecisionOwner")
   ownedActions     ActionItem[] @relation("ActionOwner")
   assignments      ProjectAssignment[]
+  archNodesOwned   ArchitectureNode[] @relation("ArchNodeOwner")
 }
 
 model ProjectAssignment {
@@ -228,11 +230,16 @@ model RaidItem {
   sourceType         String   @default("MANUAL")
   dependsOnEntityType String?
   dependsOnEntityId   String?
+  // --- EDA Map (Phase 4) additions ---
+  archNodeId         String?
+  archNode           ArchitectureNode? @relation("NodeRaid", fields: [archNodeId], references: [id])
+  mitigation         String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
   @@index([projectId])
   @@index([type])
+  @@index([archNodeId])
 }
 
 model Decision {
@@ -286,21 +293,36 @@ model ArchitectureNode {
   initiativeId   String?
   initiative     Initiative? @relation(fields: [initiativeId], references: [id])
   label          String
-  category       String // NodeCategory
-  description    String?
+  category       String   @default("OTHER") // NodeCategory
+  description    String? // notes
   vendor         String?
   dataConfidence String   @default("PLACEHOLDER")
   positionX      Float    @default(0)
   positionY      Float    @default(0)
+  // --- EDA Map (Phase 4) additions ---
+  parentId           String?
+  parent             ArchitectureNode?  @relation("NodeParent", fields: [parentId], references: [id])
+  children           ArchitectureNode[] @relation("NodeParent")
+  status             String? // PLANNED | IN_PROGRESS | AT_RISK | DONE
+  criticality        String? // CRITICAL | HIGH | MODERATE | NON_CRITICAL
+  ownerStakeholderId String?
+  owner              Stakeholder? @relation("ArchNodeOwner", fields: [ownerStakeholderId], references: [id])
+  targetDate         DateTime?
+  baselineDate       DateTime? // first target; does not move with target
+  progress           Int? // 0..100 completion percentage (nullable = unknown)
+  isPinned           Boolean  @default(false) // manual position in positionX/Y
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  outgoing ArchitectureRelationship[] @relation("RelSource")
-  incoming ArchitectureRelationship[] @relation("RelTarget")
+  outgoing  ArchitectureRelationship[] @relation("RelSource")
+  incoming  ArchitectureRelationship[] @relation("RelTarget")
+  raidItems RaidItem[] @relation("NodeRaid")
 
   @@index([scopeType])
   @@index([projectId])
   @@index([initiativeId])
+  @@index([parentId])
+  @@index([ownerStakeholderId])
 }
 
 model ArchitectureRelationship {
@@ -309,11 +331,15 @@ model ArchitectureRelationship {
   sourceNode     ArchitectureNode @relation("RelSource", fields: [sourceNodeId], references: [id])
   targetNodeId   String
   targetNode     ArchitectureNode @relation("RelTarget", fields: [targetNodeId], references: [id])
-  type           String // RelationshipType
+  type           String // RelationshipType — DEPENDENCY | ASSOCIATION (+ legacy kinds)
   label          String?
+  lineStyle      String? // optional override: solid | dashed | dotted (else derived from type)
+  state          String   @default("OK") // OK | BLOCKED | BROKEN
+  createdByUserId String?
   dataConfidence String   @default("PLACEHOLDER")
   createdAt      DateTime @default(now())
 
+  @@unique([sourceNodeId, targetNodeId, type]) // prevent duplicate links
   @@index([sourceNodeId])
   @@index([targetNodeId])
 }
@@ -378,6 +404,19 @@ model Report {
   publishedAt      DateTime?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+}
+
+// Project budget (EDA Map, Phase 4). Amounts in Rp juta (IDR million) by default.
+model ProjectBudget {
+  id             String   @id @default(cuid())
+  projectId      String   @unique
+  project        Project  @relation(fields: [projectId], references: [id])
+  plannedAmount  Float?
+  actualAmount   Float?
+  unit           String   @default("IDR_JUTA")
+  dataConfidence String   @default("PLACEHOLDER")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }
 
 model IntegrationConfiguration {

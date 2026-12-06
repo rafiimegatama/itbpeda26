@@ -17,8 +17,14 @@ export type MapNodeData = {
   hiddenCount?: number;
   dimmed?: boolean;
   focusDimmed?: boolean;
+  showHandles?: boolean;
   onToggle?: (id: string) => void;
 } & Record<string, unknown>;
+
+const handleStyle = (show: boolean) =>
+  show
+    ? { width: 10, height: 10, background: "var(--accent)", border: "2px solid var(--surface)", opacity: 1 }
+    : { opacity: 0, width: 1, height: 1 };
 
 export type MapNodeType = Node<MapNodeData, "arch">;
 
@@ -31,8 +37,8 @@ export function MapNode({ id, data, selected }: NodeProps<MapNodeType>) {
         style={{ width: ROOT_W, height: ROOT_H, background: "var(--accent)", color: "var(--surface)", borderColor: "var(--accent)" }}
         className="flex items-center justify-center rounded-xl border-2 px-4 text-center text-sm font-bold leading-tight"
       >
-        <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
-        <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />
+        <Handle type="source" position={Position.Right} style={handleStyle(Boolean(d.showHandles))} isConnectable={Boolean(d.showHandles)} />
+        <Handle type="target" position={Position.Left} style={handleStyle(Boolean(d.showHandles))} isConnectable={Boolean(d.showHandles)} />
         <span className="line-clamp-2">{d.label}</span>
       </div>
     );
@@ -57,8 +63,8 @@ export function MapNode({ id, data, selected }: NodeProps<MapNodeType>) {
       aria-label={`${d.label}, ${d.criticality ? CRIT_LABEL[d.criticality] : "criticality not set"}, ${d.status ? STATUS_LABEL[d.status] : "status not set"}`}
       title={`${d.label}\n${d.criticality ? CRIT_LABEL[d.criticality] : "Criticality not set"} · ${d.status ? STATUS_LABEL[d.status] : "Status not set"}${d.ownerName ? ` · PIC: ${d.ownerName}` : ""}`}
     >
-      <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />
-      <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
+      <Handle type="target" position={Position.Left} style={handleStyle(Boolean(d.showHandles))} isConnectable={Boolean(d.showHandles)} />
+      <Handle type="source" position={Position.Right} style={handleStyle(Boolean(d.showHandles))} isConnectable={Boolean(d.showHandles)} />
 
       <span
         className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] font-extrabold"

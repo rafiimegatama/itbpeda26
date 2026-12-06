@@ -1,4 +1,81 @@
 import { z } from "zod";
+import { NODE_STATUS, CRITICALITY } from "@/lib/domain/architecture";
+
+// --- Architecture Workspace (EDA Map) ---------------------------------------
+export const NODE_CATEGORY = [
+  "SYSTEM", "APPLICATION", "DATABASE", "API", "INTEGRATION", "INFRASTRUCTURE", "VENDOR", "DATAFLOW_TARGET", "OTHER",
+] as const;
+export const RELATIONSHIP_TYPE = ["DEPENDENCY", "ASSOCIATION", "DATA_FLOW", "INTEGRATION", "API_CALL", "HOSTS", "OTHER"] as const;
+export const RELATIONSHIP_STATE = ["OK", "BLOCKED", "BROKEN"] as const;
+export const LINE_STYLE = ["solid", "dashed", "dotted"] as const;
+export const ARCH_RAID_TYPE = ["RISK", "ASSUMPTION", "ISSUE", "DEPENDENCY"] as const;
+
+const isoDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD");
+
+export const archNodeCreateSchema = z.object({
+  projectId: z.string().min(1),
+  parentId: z.string().optional().nullable(),
+  label: z.string().trim().min(1, "Name is required").max(120),
+  category: z.enum(NODE_CATEGORY).default("OTHER"),
+  criticality: z.enum(CRITICALITY).optional().nullable(),
+  status: z.enum(NODE_STATUS).optional().nullable(),
+  ownerStakeholderId: z.string().optional().nullable(),
+  targetDate: isoDate.optional().nullable(),
+  progress: z.coerce.number().int().min(0).max(100).optional().nullable(),
+  description: z.string().trim().max(2000).optional().nullable(),
+  dataConfidence: z.enum(["CONFIRMED", "ASSUMPTION", "PLACEHOLDER"]).default("PLACEHOLDER"),
+});
+
+export const archNodeUpdateSchema = z.object({
+  label: z.string().trim().min(1).max(120).optional(),
+  category: z.enum(NODE_CATEGORY).optional(),
+  criticality: z.enum(CRITICALITY).optional().nullable(),
+  status: z.enum(NODE_STATUS).optional().nullable(),
+  ownerStakeholderId: z.string().optional().nullable(),
+  targetDate: isoDate.optional().nullable(),
+  baselineDate: isoDate.optional().nullable(),
+  progress: z.coerce.number().int().min(0).max(100).optional().nullable(),
+  description: z.string().trim().max(2000).optional().nullable(),
+  dataConfidence: z.enum(["CONFIRMED", "ASSUMPTION", "PLACEHOLDER"]).optional(),
+});
+
+export const archMoveSchema = z.object({
+  positionX: z.number(),
+  positionY: z.number(),
+  isPinned: z.boolean().optional(),
+});
+
+export const archRelationshipSchema = z.object({
+  sourceNodeId: z.string().min(1),
+  targetNodeId: z.string().min(1),
+  type: z.enum(RELATIONSHIP_TYPE).default("DEPENDENCY"),
+  label: z.string().trim().max(120).optional().nullable(),
+  lineStyle: z.enum(LINE_STYLE).optional().nullable(),
+  state: z.enum(RELATIONSHIP_STATE).default("OK"),
+});
+
+export const archRelationshipUpdateSchema = z.object({
+  type: z.enum(RELATIONSHIP_TYPE).optional(),
+  label: z.string().trim().max(120).optional().nullable(),
+  lineStyle: z.enum(LINE_STYLE).optional().nullable(),
+  state: z.enum(RELATIONSHIP_STATE).optional(),
+});
+
+export const archRaidSchema = z.object({
+  archNodeId: z.string().min(1),
+  projectId: z.string().min(1),
+  type: z.enum(ARCH_RAID_TYPE),
+  title: z.string().trim().min(1).max(200),
+  mitigation: z.string().trim().max(2000).optional().nullable(),
+  dueDate: isoDate.optional().nullable(),
+});
+
+export const projectBudgetSchema = z.object({
+  projectId: z.string().min(1),
+  plannedAmount: z.coerce.number().min(0).optional().nullable(),
+  actualAmount: z.coerce.number().min(0).optional().nullable(),
+  dataConfidence: z.enum(["CONFIRMED", "ASSUMPTION", "PLACEHOLDER"]).default("PLACEHOLDER"),
+});
 
 /** Enum value sets (string enums for SQLite portability — see docs/DATA_MODEL.md). */
 export const TASK_STATUS = ["TODO", "IN_PROGRESS", "BLOCKED", "DONE", "CANCELLED"] as const;
