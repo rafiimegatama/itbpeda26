@@ -2,17 +2,64 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Theme tokens — see docs/UI_UX_SPECIFICATION.md §A.2 */
+/* Theme tokens — see docs/UI_UX_SPECIFICATION.md §A.2.
+   Dark is the default identity; light applies via :root[data-theme="light"]. */
 :root {
   --background: #0b0f17; /* Lab Black */
   --surface: #131b2a; /* Deep Navy */
   --accent: #5685ff; /* Electric Blue */
   --positive: #37d6b0; /* Signal Mint */
   --foreground: #f1f5fc; /* Cloud White */
+  --muted: #8a97ad;
   --border: rgba(241, 245, 252, 0.08);
   --font-sans: "Inter", system-ui, sans-serif;
   --font-mono: ui-monospace, "JetBrains Mono", monospace;
+
+  /* --- EDA Map design tokens (dark). Criticality C/H/M/N, status, edges. ---
+     Values mirror the approved reference (docs/reference/eda-map-prototype.html)
+     and clear WCAG AA against --surface for text / against the badge for the
+     letter (which uses --surface as its own ink). */
+  --crit-c: #ff8f85; /* Critical */
+  --crit-h: #ffad6a; /* High */
+  --crit-m: #e6c25a; /* Moderate */
+  --crit-n: #98a2b3; /* Non critical */
+  --st-done: #5fd39a;
+  --st-run: #7cb7ff;
+  --st-risk: #ffad6a;
+  --st-plan: #98a2b3;
+  --edge-hier: var(--border); /* neutral hierarchy line */
+  --edge-dep: #e18cef; /* dependency (dashed purple) */
+  --edge-assoc: #8a97ad; /* association (dotted grey) */
+  --edge-blocked: #ff8f85; /* blocked/broken dependency (dashed red) */
+  --dot-grid: #2b364b; /* canvas dot-grid */
 }
+
+:root[data-theme="light"] {
+  --background: #f6f7f9;
+  --surface: #ffffff;
+  --accent: #0f3d6e;
+  --positive: #067647;
+  --foreground: #111827;
+  --muted: #566074;
+  --border: rgba(17, 24, 39, 0.12);
+
+  --crit-c: #b42318;
+  --crit-h: #b54708;
+  --crit-m: #856404;
+  --crit-n: #667085;
+  --st-done: #067647;
+  --st-run: #175cd3;
+  --st-risk: #b54708;
+  --st-plan: #667085;
+  --edge-hier: #cfd6e2;
+  --edge-dep: #8e2a9e;
+  --edge-assoc: #98a2b3;
+  --edge-blocked: #b42318;
+  --dot-grid: #dfe3ea;
+}
+
+@keyframes eda-pulse { 0%,100% { opacity: 1 } 50% { opacity: 0.45 } }
+@media (prefers-reduced-motion: reduce) { .eda-pulse { animation: none !important } }
 
 html,
 body {
