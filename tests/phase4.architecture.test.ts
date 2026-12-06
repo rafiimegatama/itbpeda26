@@ -347,4 +347,25 @@ describe("integration: governance + audit", () => {
     const aipl = await prisma.project.findUniqueOrThrow({ where: { code: "AIPL" } });
     expect(await prisma.initiative.count({ where: { projectId: aipl.id } })).toBe(33);
   });
+
+  // End-to-end for the map's core promise: create a node, draw a dependency
+  // link, then re-read the project scope == a page reload, and confirm the
+  // dashed link survived and maps to the "dep" render kind. Drives the service
+  // layer that the create/link server actions delegate to (the action wrapper
+  // additionally calls revalidatePath, a Next request-scope concern that can't
+  // run headlessly; a browser-drag Playwright variant is the heavier follow-up).
+  it("e2e: create node → link dependency → reload → still a dashed edge", async () => {
+    const a = await svc.createNode(actorId, { projectId: mdmId, parentId: null, label: "E2E Source" });
+    const b = await svc.createNode(actorId, { projectId: mdmId, parentId: null, label: "E2E Target" });
+    created.nodes.push(a.id, b.id);
+    await svc.addRelationship(actorId, { sourceNodeId: a.id, targetNodeId: b.id, type: "DEPENDENCY" });
+
+    // "Reload": re-read the project scope exactly as the page does on navigation.
+    const scope = await svc.getProjectScope("MDM");
+    const rel = scope!.relationships.find((r) => r.sourceNodeId === a.id && r.targetNodeId === b.id);
+    expect(rel).toBeTruthy();
+    expect(rel!.type).toBe("DEPENDENCY");
+    const kind = rel!.state === "BLOCKED" || rel!.state === "BROKEN" ? "blocked" : rel!.type === "ASSOCIATION" ? "assoc" : "dep";
+    expect(kind).toBe("dep"); // dashed dependency edge in the map
+  });
 });
