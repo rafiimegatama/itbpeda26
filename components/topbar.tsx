@@ -1,6 +1,9 @@
 import Link from "next/link";
-import { Search, Bell, CheckCircle2, User } from "lucide-react";
+import { Search, Bell, CheckCircle2, User, LogOut } from "lucide-react";
 import { prisma } from "@/lib/db";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { getCurrentUser } from "@/lib/auth/current-user";
+import { logoutAction } from "@/app/actions/auth";
 
 export async function Topbar() {
   let pending = 0;
@@ -8,6 +11,12 @@ export async function Topbar() {
     pending = await prisma.approvalRequest.count({ where: { status: { in: ["PENDING", "CHANGES_REQUESTED"] } } });
   } catch {
     pending = 0;
+  }
+  let userName = "Operator";
+  try {
+    userName = (await getCurrentUser()).name;
+  } catch {
+    userName = "Operator";
   }
   return (
     <header className="flex h-14 shrink-0 items-center gap-4 border-b border-[var(--border)] bg-[var(--surface)] px-5">
@@ -33,6 +42,7 @@ export async function Topbar() {
             {pending}
           </span>
         </Link>
+        <ThemeToggle />
         <button
           className="rounded-lg p-2 text-muted hover:bg-[var(--background)] hover:text-cloud-white"
           aria-label="Notifications"
@@ -41,8 +51,18 @@ export async function Topbar() {
         </button>
         <div className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-2.5 py-1.5">
           <User className="h-4 w-4 text-muted" />
-          <span className="text-sm text-cloud-white">IT Business Partner</span>
+          <span className="text-sm text-cloud-white">{userName}</span>
         </div>
+        <form action={logoutAction}>
+          <button
+            type="submit"
+            className="flex items-center gap-1.5 rounded-lg p-2 text-muted hover:bg-[var(--background)] hover:text-cloud-white"
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
+        </form>
       </div>
     </header>
   );

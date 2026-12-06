@@ -1,6 +1,17 @@
 import { PrismaClient } from "@prisma/client";
+import { hashPassword } from "../lib/auth/password";
 
 const prisma = new PrismaClient();
+
+// Credentials login users — all the same role for now (per request). Passwords
+// are hashed with scrypt at seed time; the plaintext here is a shared dev
+// password and should be rotated / moved to secure provisioning for prod.
+const LOGIN_USERS: { username: string; name: string; password: string }[] = [
+  { username: "taka.feb", name: "Taka Feb", password: "Mandiri123" },
+  { username: "rafii.pm", name: "Rafii PM", password: "Mandiri123" },
+  { username: "dylan.karam", name: "Dylan Karam", password: "Mandiri123" },
+  { username: "raka.pradana", name: "Raka Pradana", password: "Mandiri123" },
+];
 
 /**
  * Seed — idempotent (upsert by unique keys). Creates the four known projects
@@ -187,6 +198,16 @@ async function main() {
       role: "IT_BUSINESS_PARTNER",
     },
   });
+
+  // Credentials login users (same role for all, for now).
+  for (const u of LOGIN_USERS) {
+    const passwordHash = hashPassword(u.password);
+    await prisma.user.upsert({
+      where: { username: u.username },
+      update: { name: u.name, role: "IT_BUSINESS_PARTNER", isActive: true, passwordHash },
+      create: { username: u.username, email: `${u.username}@itbp.local`, name: u.name, role: "IT_BUSINESS_PARTNER", isActive: true, passwordHash },
+    });
+  }
 
   // Marker
   await prisma.appMeta.upsert({

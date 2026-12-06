@@ -433,13 +433,15 @@ model IntegrationConfiguration {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String
-  role      String   @default("VIEWER") // UserRole
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(cuid())
+  email        String   @unique
+  username     String?  @unique // credentials login (null for the seeded operator)
+  passwordHash String? // scrypt$salt$hash — never a plaintext password
+  name         String
+  role         String   @default("VIEWER") // UserRole
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   documents          Document[]
   progressUpdates    ProgressUpdate[]
