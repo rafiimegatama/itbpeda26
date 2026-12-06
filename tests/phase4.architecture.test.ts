@@ -132,6 +132,25 @@ describe("map layout: no node overlap", () => {
   }
 });
 
+describe("export: consultant PDF", () => {
+  // 1x1 transparent PNG so embedPng has valid bytes.
+  const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+
+  it("builds an A3-landscape PDF embedding the map + KPIs", async () => {
+    const { buildMapPdf } = await import("@/components/architecture/map-pdf");
+    const { PDFDocument } = await import("pdf-lib");
+    const bytes = await buildMapPdf({
+      projectName: "AI Product Line", projectCode: "AIPL", date: "2026-12-06",
+      png: PNG.buffer, kpis: { total: 22, criticalOpen: 4, atRisk: 2, pctComplete: 9, needsAction: 7 },
+    });
+    expect(bytes.length).toBeGreaterThan(400);
+    const pdf = await PDFDocument.load(bytes);
+    const page = pdf.getPages()[0];
+    expect(Math.round(page.getWidth())).toBe(1191); // A3 landscape
+    expect(Math.round(page.getHeight())).toBe(842);
+  });
+});
+
 // --- Integration (DB) ---
 let actorId: string;
 let mdmId: string;

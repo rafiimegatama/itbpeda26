@@ -4,7 +4,7 @@ import "@xyflow/react/dist/style.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toPng } from "html-to-image";
-import { PDFDocument } from "pdf-lib";
+import { buildMapPdf } from "@/components/architecture/map-pdf";
 import {
   ReactFlow, ReactFlowProvider, Background, Controls, MiniMap,
   useNodesState, useReactFlow, type Node, type Edge, type NodeMouseHandler, type Connection, type EdgeMouseHandler,
@@ -23,7 +23,7 @@ import {
   createNodeAction, reparentNodeAction, moveNodeAction, deleteNodeAction, updateNodeAction,
   addRelationshipAction, updateRelationshipAction, removeRelationshipAction,
 } from "@/app/actions/architecture";
-import { CRITICALITY, NODE_STATUS, CRIT_LABEL, STATUS_LABEL } from "@/lib/domain/architecture";
+import { CRITICALITY, NODE_STATUS, CRIT_LABEL, STATUS_LABEL, percentComplete } from "@/lib/domain/architecture";
 
 const nodeTypes = { arch: MapNode };
 
@@ -82,6 +82,8 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
   const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const [menuArm, setMenuArm] = useState(false);
   const [selEdge, setSelEdge] = useState<string | null>(null);
+  const [presenting, setPresenting] = useState(false);
+  const outerRef = useRef<HTMLDivElement>(null);
   const [rootName, setRootName] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [undoOp, setUndoOp] = useState<UndoOp | null>(null);
@@ -150,27 +152,48 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
     });
   };
 
+  // Drop the UI chrome (minimap, zoom controls, panels) from any capture.
+  const exportFilter = (el: Element) =>
+    !(el instanceof HTMLElement && (el.classList?.contains("react-flow__minimap") || el.classList?.contains("react-flow__controls") || el.classList?.contains("react-flow__panel")));
+
+  /** Capture the map (PNG data URL) in a forced-light, print-ready theme. */
+  const captureLight = async (): Promise<string> => {
+    const prev = document.documentElement.getAttribute("data-theme");
+    document.documentElement.setAttribute("data-theme", "light");
+    try {
+      await fitView({ duration: 0 });
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 70)));
+      return await toPng(flowRef.current!, { backgroundColor: "#ffffff", pixelRatio: 2, filter: exportFilter });
+    } finally {
+      if (prev) document.documentElement.setAttribute("data-theme", prev);
+      else document.documentElement.removeAttribute("data-theme");
+    }
+  };
+
+  const kpisForExport = () => {
+    const like = scope.nodes.map((n) => ({ id: n.id, parentId: n.parentId, status: n.status, criticality: n.criticality, ownerStakeholderId: n.ownerStakeholderId, targetDate: n.targetDate }));
+    return {
+      total: like.length,
+      criticalOpen: like.filter((n) => n.criticality === "CRITICAL" && n.status !== "DONE").length,
+      atRisk: like.filter((n) => n.status === "AT_RISK").length,
+      pctComplete: percentComplete(like as never),
+      needsAction: like.filter((n) => needsAction(n as never, today)).length,
+    };
+  };
+
   const exportPng = async () => {
     if (!flowRef.current) return;
-    try {
-      const dataUrl = await toPng(flowRef.current, { backgroundColor: theme === "light" ? "#ffffff" : "#0B0F17", pixelRatio: 2, filter: (el) => !(el instanceof HTMLElement && el.classList?.contains("react-flow__minimap")) });
-      dl(dataUrl, `Map-${scope.project.code}.png`);
-    } catch { setToast("PNG export failed."); }
+    try { dl(await captureLight(), `Map-${scope.project.code}.png`); }
+    catch { setToast("PNG export failed."); }
   };
 
   const exportPdf = async () => {
     if (!flowRef.current) return;
     try {
-      const dataUrl = await toPng(flowRef.current, { backgroundColor: "#ffffff", pixelRatio: 2, filter: (el) => !(el instanceof HTMLElement && el.classList?.contains("react-flow__minimap")) });
-      const png = await (await fetch(dataUrl)).arrayBuffer();
-      const pdf = await PDFDocument.create();
-      const img = await pdf.embedPng(png);
-      const page = pdf.addPage([842, 595]); // A4 landscape
-      const scale = Math.min((842 - 48) / img.width, (595 - 48) / img.height);
-      page.drawImage(img, { x: (842 - img.width * scale) / 2, y: (595 - img.height * scale) / 2, width: img.width * scale, height: img.height * scale });
-      const bytes = await pdf.save();
+      const png = await (await fetch(await captureLight())).arrayBuffer();
+      const bytes = await buildMapPdf({ projectName: scope.project.name, projectCode: scope.project.code, date: today, png, kpis: kpisForExport() });
       const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/pdf" }));
-      dl(url, `Map-${scope.project.code}.pdf`); URL.revokeObjectURL(url);
+      dl(url, `EnterpriseDataMap-${scope.project.code}-${today}.pdf`); URL.revokeObjectURL(url);
     } catch { setToast("PDF export failed."); }
   };
 
@@ -279,6 +302,16 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
   const expandAll = () => setCollapsed(new Set());
   const collapseAll = () => setCollapsed(new Set(scope.nodes.filter((n) => (struct.childrenOf.get(n.id) ?? 0) > 0).map((n) => n.id)));
 
+  const togglePresent = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else outerRef.current?.requestFullscreen?.().catch(() => setToast("Fullscreen not available here."));
+  };
+  useEffect(() => {
+    const onFs = () => { setPresenting(Boolean(document.fullscreenElement)); fitView({ duration: 200 }); };
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, [fitView]);
+
   const onNodeClick: NodeMouseHandler = (_e, node) => { if (node.id !== ROOT_ID) setSelectedId(node.id); };
   const onNodeEnter: NodeMouseHandler = (_e, node) => { if (node.id !== ROOT_ID) setHoverId(node.id); };
   const onNodeLeave: NodeMouseHandler = () => setHoverId(null);
@@ -335,9 +368,9 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
   const quickStatus = (s: string) => { if (!menuNode) return; fire(updateNodeAction(menuNode.id, { status: s }, { expectedUpdatedAt: menuNode.updatedAt }), () => setMenu(null)); };
 
   return (
-    <div className="flex flex-col">
-      {/* Toolbar — floats ABOVE the canvas (never overlaps nodes). */}
-      <div className="flex flex-wrap items-center gap-2 rounded-t-lg border border-[var(--border)] bg-[var(--surface)] p-2">
+    <div ref={outerRef} className="flex flex-col bg-[var(--background)]">
+      {/* Toolbar — floats ABOVE the canvas (never overlaps nodes). Hidden while presenting. */}
+      <div className={`flex-wrap items-center gap-2 rounded-t-lg border border-[var(--border)] bg-[var(--surface)] p-2 ${presenting ? "hidden" : "flex"}`}>
         <div className="inline-flex overflow-hidden rounded-lg border border-[var(--border)]">
           <button onClick={() => setMode("radial")} className={`px-2.5 py-1 text-xs ${mode === "radial" ? "bg-[var(--accent)] text-[var(--surface)]" : "text-muted hover:text-cloud-white"}`}>Radial</button>
           <button onClick={() => setMode("tree")} className={`px-2.5 py-1 text-xs ${mode === "tree" ? "bg-[var(--accent)] text-[var(--surface)]" : "text-muted hover:text-cloud-white"}`}>Tree</button>
@@ -370,14 +403,15 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
           <Button size="sm" onClick={addRoot} disabled={!rootName.trim()}>Add</Button>
         </div>
         <div className="ml-auto flex items-center gap-1">
+          <Button variant="outline" size="sm" onClick={togglePresent} title="Fullscreen presentation">Present</Button>
           <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>Import CSV</Button>
           <Button variant="outline" size="sm" onClick={exportCsv}>Export CSV</Button>
           <Button variant="outline" size="sm" onClick={exportPng}>PNG</Button>
-          <Button variant="outline" size="sm" onClick={exportPdf}>PDF</Button>
+          <Button variant="outline" size="sm" onClick={exportPdf} title="A3 landscape, print-ready">PDF</Button>
         </div>
       </div>
 
-      <div className="flex h-[calc(100vh-13rem)] flex-col rounded-b-lg border border-t-0 border-[var(--border)] md:flex-row">
+      <div className={`flex flex-col border border-t-0 border-[var(--border)] md:flex-row ${presenting ? "h-screen rounded-none border-0" : "h-[calc(100vh-13rem)] rounded-b-lg"}`}>
         <div className="relative min-h-0 flex-1">
           {/* Legend overlay (non-interactive). */}
           <div className="pointer-events-none absolute left-3 top-3 z-10 max-w-[18rem] rounded-lg border border-[var(--border)] bg-[var(--surface)]/85 p-2 text-[11px] leading-relaxed text-muted backdrop-blur">
@@ -430,6 +464,10 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
               <Controls />
             </ReactFlow>
           </div>
+
+          {presenting && (
+            <button onClick={togglePresent} className="absolute right-3 top-3 z-20 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs text-cloud-white shadow-lg">Exit presentation (Esc)</button>
+          )}
 
           {connectKind && (
             <div className="pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--surface)]">
@@ -501,7 +539,7 @@ function Engine({ scope, filter, allRelationships = [], globalIndex = [] }: { sc
           <ImportDialog projectCode={scope.project.code} projectName={scope.project.name} onClose={() => setImportOpen(false)} />
         )}
 
-        {selected && (
+        {selected && !presenting && (
           <aside className="h-[45%] w-full shrink-0 border-t border-[var(--border)] bg-[var(--surface)] md:h-auto md:w-80 md:border-l md:border-t-0">
             <NodeDetailPanel
               node={selected}
